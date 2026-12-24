@@ -43,5 +43,11 @@ def test_rejects_grid_field_shape_mismatch():
 def test_rejects_non_monotonic_grid():
     metadata, arrays = valid_state()
     arrays["x"][2] = arrays["x"][1]
-    with pytest.raises(ValueError, match="strictly increasing"):
+    with pytest.raises(ValueError, match="strictly monotonic"):
         validate_solver_state(metadata, arrays)
+
+
+def test_accepts_descending_chebyshev_grid():
+    metadata, arrays = valid_state()
+    arrays["x"] = arrays["x"][::-1].copy()
+    validate_solver_state(metadata, arrays)
