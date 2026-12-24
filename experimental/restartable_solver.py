@@ -116,8 +116,8 @@ def resume_run(checkpoint, *, max_steps=1):
 
 
 def _advance(checkpoint, ns, s, p, max_steps):
-    if not isinstance(max_steps, int) or max_steps < 1:
-        raise ValueError("max_steps must be a positive integer")
+    if not isinstance(max_steps, int) or max_steps < 0:
+        raise ValueError("max_steps must be a non-negative integer")
     done = 0
 
     # A threshold-crossing checkpoint must transition before another RK4 step.
