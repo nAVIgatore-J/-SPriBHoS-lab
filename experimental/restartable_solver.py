@@ -16,6 +16,13 @@ FIELDS = ("R", "M", "e", "U", "A", "G")
 HISTORY = ("Mhorizon", "rhorizon", "store_time")
 
 
+def _bind(ns, **values):
+    """Synchronize driver attributes with globals used by upstream functions."""
+    ns.__dict__.update(values)
+    # All upstream functions were exec-compiled in this shared globals dict.
+    ns.search.__globals__.update(values)
+
+
 def _hist(ns):
     return {k: np.asarray(getattr(ns, k), dtype=float) for k in HISTORY}
 
@@ -56,6 +63,8 @@ def _transition(ns, s):
                                      fill_value="extrapolate")
         s[k] = np.asarray(fn(ns.x_excision))
     ns.derebc = float(np.dot(ns.Dexcision, s["e"])[-1])
+    _bind(ns, Dexcision=ns.Dexcision, x_excision=ns.x_excision,
+          derebc=ns.derebc)
     s["derebc"] = ns.derebc
     s["past_position_horizon"] = s["r_horizon"]
     s["phase"] = "excision"
@@ -80,6 +89,8 @@ def start_run(checkpoint, *, max_steps=1, threshold=2.0/3.0):
         amp*kb, amp*kbd, ns.rmww)
     e, r, u, a, m, g = ns.initial_conditions(ns.epsrr, de, dr, du, da, dm)
     ns.Mhorizon, ns.rhorizon, ns.store_time = [], [], []
+    _bind(ns, x=ns.x, D=ns.D, vector_ones=np.ones(ns.N_cheb+1, dtype=np.float64),
+          Mhorizon=ns.Mhorizon, rhorizon=ns.rhorizon, store_time=ns.store_time)
     s = dict(R=r, M=m, e=e, U=u, A=a, G=g, t=float(ns.t_initial),
              step=0, Cmax=0.0, threshold_crossed=False, phase="pre_excision")
     return _advance(checkpoint, ns, s, p, max_steps)
@@ -104,6 +115,7 @@ def resume_run(checkpoint, *, max_steps=1):
     if s["phase"] == "pre_excision":
         ns.x, ns.D = arrays["x"].copy(), arrays["D"].copy()
         ns.vector_ones = np.ones(ns.N_cheb+1, dtype=np.float64)
+        _bind(ns, x=ns.x, D=ns.D, vector_ones=ns.vector_ones)
         s.update(Cmax=float(meta.get("Cmax", 0.0)),
                  threshold_crossed=bool(meta.get("threshold_crossed", False)),
                  pos_max=int(meta.get("pos_max", -1)))
@@ -113,6 +125,9 @@ def resume_run(checkpoint, *, max_steps=1):
         for k in ("r_horizon", "r_i_excision", "past_position_horizon"):
             s[k] = float(meta[k])
         ns.derebc = float(meta["derebc"])
+        _bind(ns, x_excision=ns.x_excision, Dexcision=ns.Dexcision,
+              vector_ones=np.ones(ns.N_cheb+1, dtype=np.float64),
+              derebc=ns.derebc)
         s["derebc"] = ns.derebc
     return _advance(checkpoint, ns, s, p, max_steps)
 
@@ -141,6 +156,7 @@ def _advance(checkpoint, ns, s, p, max_steps):
                     "step": s["step"], "phase": s["phase"]}
         dt = ns.dt0*np.sqrt(s["t"])
         t = s["t"]+dt
+        _bind(ns, x=ns.x, D=ns.D, vector_ones=np.ones(ns.N_cheb+1, dtype=np.float64))
         u, r, m, e, a, g, efrw = ns.computation(
             dt, t, s["R"], s["M"], s["e"], s["U"], s["A"], s["G"])
         cc = ns.compact_function(m, r, efrw)
@@ -173,6 +189,8 @@ def _advance(checkpoint, ns, s, p, max_steps):
                     "phase": s["phase"]}
         dt = ns.dt0*np.sqrt(s["t"])
         t = s["t"]+dt
+        _bind(ns, x_excision=ns.x_excision, Dexcision=ns.Dexcision,
+              vector_ones=np.ones(ns.N_cheb+1, dtype=np.float64), derebc=ns.derebc)
         u, r, m, e, a, g, efrw = ns.computation_excision(
             dt, t, s["R"], s["M"], s["e"], s["U"], s["A"], s["G"])
         if any(np.any(np.isnan(v)) for v in (a, u, m, e, g, r)):
@@ -198,6 +216,8 @@ def _advance(checkpoint, ns, s, p, max_steps):
             for k, fn in fns.items():
                 s[k] = np.asarray(fn(ns.x_excision))
             ns.derebc = float(np.dot(ns.Dexcision, s["e"])[-1])
+            _bind(ns, Dexcision=ns.Dexcision, x_excision=ns.x_excision,
+                  derebc=ns.derebc)
             s["derebc"] = ns.derebc
         # Save only after the moving-boundary/regridding block is complete.
         _save(checkpoint, ns, s, p)
