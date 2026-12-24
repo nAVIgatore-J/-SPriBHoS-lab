@@ -34,3 +34,23 @@ This is a validation contract only. The upstream solver is still not instrumente
 
 ## Remaining blocker before true restart integration
 The upstream `search()` function has two coupled loops and a threshold-triggered transition. A correct pre-excision checkpoint must preserve the just-completed step's compaction maximum and resume by re-evaluating the threshold transition before advancing time; otherwise a checkpoint taken on the threshold-crossing step can skip horizon/excision initialization. Post-excision checkpoints must also preserve the moving-boundary update state. These control-flow details must be instrumented and tested, not inferred from array serialization alone.
+
+
+## Detailed control-flow audit (2026-12-24)
+The tracked upstream source was re-opened directly from GitHub and inspected through the complete `search(thresh)` body. The following restart boundaries are now confirmed from source:
+
+### Pre-excision loop
+- Each iteration computes `dt = dt0*sqrt(t)`, increments `t`, then calls `computation(...)` and computes `CC`/`Cmax`.
+- The six state arrays are replaced by the completed RK4 outputs before the `Cmax > Cmaxlimit` branch is evaluated.
+- The threshold branch computes `pos_max`, `r_horizon`, and `r_i_excision = r_horizon-subs_boundary`, then breaks.
+- Therefore a resumable safe point must include the completed state and threshold decision data; a resumed driver must perform the threshold/excision transition before taking another RK4 step whenever the saved step crossed the threshold.
+- If the loop exits through `t >= t_final` without crossing `Cmaxlimit`, the current upstream function does not define a valid excision start. The experimental driver must report this as a non-formation/timeout outcome rather than use uninitialized transition variables.
+
+### Excision transition
+The transition constructs `Dexcision, x_excision`, interpolates all six fields onto the new grid, and computes `derebc = dot(Dexcision, evex)[-1]`. It also initializes `past_position_horizon` and the initial horizon mass. A checkpoint labelled `excision` is valid only after all of these operations have completed.
+
+### Excision loop
+After each completed RK4 update, the driver updates the six fields, interpolates the horizon mass, appends `Mhorizon`, `rhorizon`, and `store_time`, and may move the excision boundary when `dr > ddrr`. A checkpoint must be taken after the entire boundary-movement block, not between its interpolation and reassignment operations. Required control state includes `past_position_horizon`, `derebc`, current `x_excision,Dexcision`, and the histories.
+
+### Verification status
+This is a source-level control-flow audit, not a solver restart implementation or a physical simulation. No uninterrupted-versus-resumed numerical equivalence result exists yet. Production parameters have not been run.
