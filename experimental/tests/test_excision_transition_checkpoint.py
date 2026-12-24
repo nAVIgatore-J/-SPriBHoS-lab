@@ -8,7 +8,7 @@ import numpy as np
 
 from experimental.checkpointing import load_checkpoint
 from experimental.restartable_solver import (
-    FIELDS, _params, _save, _transition, resume_run, start_run,
+    FIELDS, _bind, _params, _save, _transition, resume_run, start_run,
 )
 from experimental.solver_loader import load_solver_definitions
 
@@ -52,6 +52,15 @@ def test_synthetic_excision_transition_checkpoint_can_be_restored(tmp_path):
     )
     for name in FIELDS:
         assert np.all(np.isfinite(transition_arrays[name]))
+
+    # The upstream functions resolve these names from their exec globals,
+    # not from the SimpleNamespace attributes. Verify the driver synchronizes them.
+    _bind(ns, Dexcision=ns.Dexcision, x_excision=ns.x_excision,
+          vector_ones=np.ones(ns.N_cheb + 1), derebc=ns.derebc)
+    globals_used = ns.computation_excision.__globals__
+    assert globals_used["Dexcision"] is ns.Dexcision
+    assert globals_used["x_excision"] is ns.x_excision
+    assert globals_used["derebc"] == ns.derebc
 
     # A zero-step resume loads and validates the excision state in a fresh
     # solver namespace without advancing the physical evolution.
