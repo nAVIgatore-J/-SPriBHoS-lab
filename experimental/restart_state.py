@@ -52,8 +52,10 @@ def validate_solver_state(metadata: Mapping[str, Any],
     grid = np.asarray(arrays[grid_name])
     if grid.ndim != 1 or grid.size < 4:
         raise ValueError(f"{grid_name} must be a 1D grid with at least four points")
-    if not np.all(np.isfinite(grid)) or np.any(np.diff(grid) <= 0):
-        raise ValueError(f"{grid_name} must be finite and strictly increasing")
+    delta = np.diff(grid)
+    strictly_monotonic = np.all(delta > 0) or np.all(delta < 0)
+    if not np.all(np.isfinite(grid)) or not strictly_monotonic:
+        raise ValueError(f"{grid_name} must be finite and strictly monotonic (increasing or decreasing)")
 
     for name in FIELD_ARRAYS:
         value = np.asarray(arrays[name])
