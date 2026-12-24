@@ -19,3 +19,13 @@ def test_loader_exposes_definitions_without_running_solver(tmp_path, monkeypatch
     assert callable(solver.computation_excision)
     assert solver.__source_sha256__
     assert not (tmp_path / "results.dat").exists()
+
+
+def test_loader_supports_explicit_low_resolution_without_changing_source_identity():
+    solver = load_solver_definitions(n_cheb=64)
+    assert solver.N_cheb == 64
+    assert solver.D.shape == (65, 65)
+    assert solver.x.shape == (65,)
+    assert solver.vector_ones.shape == (65,)
+    reference = load_solver_definitions()
+    assert solver.__source_sha256__ == reference.__source_sha256__
