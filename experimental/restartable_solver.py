@@ -79,8 +79,8 @@ def _params(ns, threshold):
             "rm_N": float(ns.rm_N)}
 
 
-def start_run(checkpoint, *, max_steps=1, threshold=2.0/3.0, n_cheb=None):
-    ns = load_solver_definitions(n_cheb=n_cheb)
+def start_run(checkpoint, *, max_steps=1, threshold=2.0/3.0, n_cheb=None, dt0=None, stop_time=None):
+    ns = load_solver_definitions(n_cheb=n_cheb, dt0=dt0)
     p = _params(ns, threshold)
     kb = ns.curvature_profile(ns.x, ns.rmww)
     kbd = ns.derivative_curvature_profile(ns.x, ns.rmww)
@@ -93,7 +93,7 @@ def start_run(checkpoint, *, max_steps=1, threshold=2.0/3.0, n_cheb=None):
           Mhorizon=ns.Mhorizon, rhorizon=ns.rhorizon, store_time=ns.store_time)
     s = dict(R=r, M=m, e=e, U=u, A=a, G=g, t=float(ns.t_initial),
              step=0, Cmax=0.0, threshold_crossed=False, phase="pre_excision")
-    return _advance(checkpoint, ns, s, p, max_steps)
+    return _advance(checkpoint, ns, s, p, max_steps, stop_time=stop_time)
 
 
 def resume_run(checkpoint, *, max_steps=1):
@@ -132,9 +132,11 @@ def resume_run(checkpoint, *, max_steps=1):
     return _advance(checkpoint, ns, s, p, max_steps)
 
 
-def _advance(checkpoint, ns, s, p, max_steps):
+def _advance(checkpoint, ns, s, p, max_steps, stop_time=None):
     if not isinstance(max_steps, int) or max_steps < 0:
         raise ValueError("max_steps must be a non-negative integer")
+    if stop_time is not None and (not np.isfinite(stop_time) or stop_time <= s["t"]):
+        raise ValueError("stop_time must be finite and later than the current solver time")
     done = 0
 
     # A threshold-crossing checkpoint must transition before another RK4 step.
@@ -151,10 +153,14 @@ def _advance(checkpoint, ns, s, p, max_steps):
         _save(checkpoint, ns, s, p)
 
     while done < max_steps and s["phase"] == "pre_excision":
+        if stop_time is not None and s["t"] >= stop_time:
+            return {"status": "time_reached", "time": s["t"], "step": s["step"], "phase": s["phase"]}
         if s["t"] >= ns.t_final:
             return {"status": "no_threshold_before_t_final", "time": s["t"],
                     "step": s["step"], "phase": s["phase"]}
         dt = ns.dt0*np.sqrt(s["t"])
+        if stop_time is not None:
+            dt = min(dt, stop_time-s["t"])
         t = s["t"]+dt
         _bind(ns, x=ns.x, D=ns.D, vector_ones=np.ones(ns.N_cheb+1, dtype=np.float64))
         u, r, m, e, a, g, efrw = ns.computation(
@@ -182,6 +188,9 @@ def _advance(checkpoint, ns, s, p, max_steps):
             s = _transition(ns, s)
         _save(checkpoint, ns, s, p)
         done += 1
+
+    if stop_time is not None and s["t"] >= stop_time:
+        return {"status": "time_reached", "time": s["t"], "step": s["step"], "phase": s["phase"]}
 
     while done < max_steps and s["phase"] == "excision":
         if s["t"] >= ns.t_max:
