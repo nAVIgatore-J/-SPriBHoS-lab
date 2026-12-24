@@ -79,8 +79,8 @@ def _params(ns, threshold):
             "rm_N": float(ns.rm_N)}
 
 
-def start_run(checkpoint, *, max_steps=1, threshold=2.0/3.0):
-    ns = load_solver_definitions()
+def start_run(checkpoint, *, max_steps=1, threshold=2.0/3.0, n_cheb=None):
+    ns = load_solver_definitions(n_cheb=n_cheb)
     p = _params(ns, threshold)
     kb = ns.curvature_profile(ns.x, ns.rmww)
     kbd = ns.derivative_curvature_profile(ns.x, ns.rmww)
@@ -97,8 +97,8 @@ def start_run(checkpoint, *, max_steps=1, threshold=2.0/3.0):
 
 
 def resume_run(checkpoint, *, max_steps=1):
-    ns = load_solver_definitions()
     meta, arrays = load_checkpoint(checkpoint)
+    ns = load_solver_definitions(n_cheb=int(meta["parameters"]["N_cheb"]))
     validate_solver_state(meta, arrays)
     if meta["source_sha"] != ns.__source_sha256__:
         raise ValueError("Checkpoint source SHA differs from loaded upstream source")
