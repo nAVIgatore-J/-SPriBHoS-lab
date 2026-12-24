@@ -29,3 +29,10 @@ def test_loader_supports_explicit_low_resolution_without_changing_source_identit
     assert solver.vector_ones.shape == (65,)
     reference = load_solver_definitions()
     assert solver.__source_sha256__ == reference.__source_sha256__
+
+
+def test_loader_supports_explicit_timestep_override_without_changing_source_identity():
+    solver = load_solver_definitions(dt0=5.0e-4)
+    assert solver.dt0 == 5.0e-4
+    reference = load_solver_definitions()
+    assert solver.__source_sha256__ == reference.__source_sha256__
