@@ -8,3 +8,13 @@ def A_versus_threshold(xf,w,thresh,rmf):
 	fw = 3.*(1.+w)/(5.+3.*w)
 	Amp = thresh/(fw*Krm*rmf**2)
 	return Amp
+
+
+
+
+
+
+
+
+
+
