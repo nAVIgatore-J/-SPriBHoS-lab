@@ -30,3 +30,22 @@ def test_pre_excision_stop_resume_matches_uninterrupted(tmp_path):
     assert arrays_a.keys() == arrays_b.keys()
     for name in arrays_a:
         np.testing.assert_array_equal(arrays_a[name], arrays_b[name])
+
+
+def test_low_resolution_pre_excision_stop_resume_matches_uninterrupted(tmp_path):
+    continuous = tmp_path / "lowres-continuous.npz"
+    interrupted = tmp_path / "lowres-interrupted.npz"
+
+    full = start_run(continuous, max_steps=2, n_cheb=64)
+    start_run(interrupted, max_steps=1, n_cheb=64)
+    resumed = resume_run(interrupted, max_steps=1)
+
+    assert resumed["step"] == full["step"] == 2
+    meta_a, arrays_a = load_checkpoint(continuous)
+    meta_b, arrays_b = load_checkpoint(interrupted)
+    assert meta_a["parameters"]["N_cheb"] == 64
+    assert meta_b["parameters"]["N_cheb"] == 64
+    assert meta_a["time"] == meta_b["time"]
+    assert arrays_a.keys() == arrays_b.keys()
+    for name in arrays_a:
+        np.testing.assert_array_equal(arrays_a[name], arrays_b[name])
