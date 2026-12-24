@@ -54,3 +54,13 @@ After each completed RK4 update, the driver updates the six fields, interpolates
 
 ### Verification status
 This is a source-level control-flow audit, not a solver restart implementation or a physical simulation. No uninterrupted-versus-resumed numerical equivalence result exists yet. Production parameters have not been run.
+
+
+## Experimental restart driver added (2026-12-24)
+- Added `experimental/restartable_solver.py`, which uses the import-safe loader and the existing atomic checkpoint format. It advances a caller-limited number of RK4 steps and writes a checkpoint at each completed step.
+- It implements both pre-excision and excision phases, including threshold-triggered transition, excision-grid interpolation, horizon histories, and moving-boundary regridding.
+- The checkpoint records the exact upstream source SHA and run parameters; resume rejects source or parameter mismatches.
+- The upstream source under `upstream/` remains unchanged.
+
+### Important validation boundary
+This is an experimental implementation, not yet accepted as numerically equivalent to the original monolithic solver. The existing CI checks syntax and infrastructure tests; they do not execute the physical solver. No real uninterrupted-versus-resumed comparison has been performed, and no production run has been started. The next acceptance gate is a short, controlled solver run that reaches the excision transition, followed by a fresh-process resume comparison of all six fields and horizon histories. Until that gate passes, use the driver for controlled validation only, not for scientific production results.
