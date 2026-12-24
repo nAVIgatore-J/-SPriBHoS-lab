@@ -8,3 +8,9 @@ def curvature_profile(xf,rmf):
 def derivative_curvature_profile(xf,rmf):
 	Kd = -2.*(xf/rmf**2)*np.exp(-(xf/rmf)**2)
 	return Kd
+	
+
+
+
+
+
