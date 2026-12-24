@@ -25,3 +25,12 @@ A short uninterrupted run must be compared with the same run interrupted at a ch
 - Added tests for both phases and rejection of incomplete or inconsistent state.
 
 This is a validation contract only. The upstream solver is still not instrumented to emit or consume these snapshots, and no interrupted-versus-resumed numerical equivalence test has been run. In particular, the restartable copy/driver and safe-point hooks remain outstanding.
+
+
+## Source revalidation and import-safe load check (2026-12-24)
+- The newly supplied `SPriBHoS-main.zip` was readable. Its `SPriBHoS_excision.py` is 20,000 bytes; its Git blob SHA-1 is `d6f3cd16581ea047797a169455b256ec0684e90d`, matching the tracked upstream file.
+- The definitions section was loaded locally from the supplied archive with NumPy, SciPy and SymPy available. The functions `search`, `computation` and `computation_excision` were defined successfully; the module-level launch statement was excluded, so no physical simulation was run.
+- GitHub Actions for the import-safe loader and its tests completed successfully (source syntax workflow and checkpoint infrastructure workflow).
+
+## Remaining blocker before true restart integration
+The upstream `search()` function has two coupled loops and a threshold-triggered transition. A correct pre-excision checkpoint must preserve the just-completed step's compaction maximum and resume by re-evaluating the threshold transition before advancing time; otherwise a checkpoint taken on the threshold-crossing step can skip horizon/excision initialization. Post-excision checkpoints must also preserve the moving-boundary update state. These control-flow details must be instrumented and tested, not inferred from array serialization alone.
