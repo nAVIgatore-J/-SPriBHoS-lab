@@ -98,7 +98,8 @@ def start_run(checkpoint, *, max_steps=1, threshold=2.0/3.0, n_cheb=None, dt0=No
 
 def resume_run(checkpoint, *, max_steps=1):
     meta, arrays = load_checkpoint(checkpoint)
-    ns = load_solver_definitions(n_cheb=int(meta["parameters"]["N_cheb"]))
+    ns = load_solver_definitions(n_cheb=int(meta["parameters"]["N_cheb"]),
+                                 dt0=float(meta["parameters"]["dt0"]))
     validate_solver_state(meta, arrays)
     if meta["source_sha"] != ns.__source_sha256__:
         raise ValueError("Checkpoint source SHA differs from loaded upstream source")
