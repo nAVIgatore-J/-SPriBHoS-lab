@@ -113,6 +113,7 @@ def resume_run(checkpoint, *, max_steps=1):
         for k in ("r_horizon", "r_i_excision", "past_position_horizon"):
             s[k] = float(meta[k])
         ns.derebc = float(meta["derebc"])
+        s["derebc"] = ns.derebc
     return _advance(checkpoint, ns, s, p, max_steps)
 
 
@@ -197,6 +198,7 @@ def _advance(checkpoint, ns, s, p, max_steps):
             for k, fn in fns.items():
                 s[k] = np.asarray(fn(ns.x_excision))
             ns.derebc = float(np.dot(ns.Dexcision, s["e"])[-1])
+            s["derebc"] = ns.derebc
         # Save only after the moving-boundary/regridding block is complete.
         _save(checkpoint, ns, s, p)
         done += 1
