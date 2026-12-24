@@ -1,0 +1,14 @@
+Welcome to the SPriBHoS (Spectral Primordial Black Hole Simulator) code. The code is made by Albert Escrivà.
+
+The code uses pseudospectral collocation for spatial derivatives and RK4 for time integration. See https://arxiv.org/abs/1907.13065.
+
+Version 2.0 files:
+- SPriBHoS.py: threshold computation.
+- SPriBHoS_excision.py: PBH mass computation with excision.
+- Dmatrix.py: Chebyshev grid and differentiation matrix.
+- curvature_profiles.py: curvature profile and derivative.
+- threshold.py: perturbation amplitude versus threshold.
+
+Important: long-wavelength approximation must hold. N_cheb and dt0 are coupled; increasing N_cheb requires reducing dt0 appropriately. Excision computation may take around 30 minutes.
+
+Requirements: Python, sympy, numpy and scipy.
