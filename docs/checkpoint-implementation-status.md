@@ -16,3 +16,12 @@ This is a tested checkpoint storage primitive, **not yet an integrated SPriBHoS 
 
 ## Acceptance test still required
 A short uninterrupted run must be compared with the same run interrupted at a checkpoint and resumed in a fresh process. Compare all final state arrays and horizon histories within a declared tolerance. Until that test passes, do not claim restartability and do not start a long production run.
+
+
+## Restart-state contract added
+- Added `experimental/restart_state.py` with phase-specific validation for snapshots at completed RK4 step boundaries.
+- The pre-excision contract requires the full fluid state, radial grid, differentiation matrix, and horizon histories.
+- The post-excision contract requires the corresponding excised-domain state plus boundary derivative and moving-horizon/excision bookkeeping.
+- Added tests for both phases and rejection of incomplete or inconsistent state.
+
+This is a validation contract only. The upstream solver is still not instrumented to emit or consume these snapshots, and no interrupted-versus-resumed numerical equivalence test has been run. In particular, the restartable copy/driver and safe-point hooks remain outstanding.
