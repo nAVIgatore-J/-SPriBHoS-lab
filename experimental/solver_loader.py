@@ -7,6 +7,7 @@ NOT add restart support.
 from __future__ import annotations
 
 import hashlib
+import re
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -16,7 +17,7 @@ from typing import Optional
 LAUNCH_MARKER = "search(2./3.)"
 
 
-def load_solver_definitions(source_path: Optional[str | Path] = None):
+def load_solver_definitions(source_path: Optional[str | Path] = None, *, n_cheb: Optional[int] = None):
     """Return a namespace containing upstream definitions, without running it."""
     here = Path(__file__).resolve()
     upstream_dir = here.parent.parent / "upstream"
@@ -27,6 +28,13 @@ def load_solver_definitions(source_path: Optional[str | Path] = None):
         raise ValueError("Expected exactly one upstream simulation launch marker")
     definitions = source.split(LAUNCH_MARKER, 1)[0]
     source_sha256 = hashlib.sha256(source.encode("utf-8")).hexdigest()
+    if n_cheb is not None:
+        if not isinstance(n_cheb, int) or n_cheb < 16:
+            raise ValueError("n_cheb must be an integer >= 16")
+        pattern = r"(?m)^N_cheb\s*=\s*1000\s*#Number of chebyshev points used$"
+        definitions, count = re.subn(pattern, f"N_cheb = {n_cheb}  # experimental resolution override", definitions)
+        if count != 1:
+            raise ValueError("Could not apply unique N_cheb resolution override")
 
     upstream_path = str(path.resolve().parent)
     if upstream_path not in sys.path:
@@ -39,4 +47,5 @@ def load_solver_definitions(source_path: Optional[str | Path] = None):
     exec(compile(definitions, str(path), "exec"), namespace)
     namespace["__source_sha256__"] = source_sha256
     namespace["__source_path__"] = str(path.resolve())
+    namespace["__runtime_n_cheb__"] = namespace["N_cheb"]
     return SimpleNamespace(**namespace)
