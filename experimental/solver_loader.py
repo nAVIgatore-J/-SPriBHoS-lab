@@ -17,7 +17,7 @@ from typing import Optional
 LAUNCH_MARKER = "search(2./3.)"
 
 
-def load_solver_definitions(source_path: Optional[str | Path] = None, *, n_cheb: Optional[int] = None):
+def load_solver_definitions(source_path: Optional[str | Path] = None, *, n_cheb: Optional[int] = None, dt0: Optional[float] = None):
     """Return a namespace containing upstream definitions, without running it."""
     here = Path(__file__).resolve()
     upstream_dir = here.parent.parent / "upstream"
@@ -35,6 +35,14 @@ def load_solver_definitions(source_path: Optional[str | Path] = None, *, n_cheb:
         definitions, count = re.subn(pattern, f"N_cheb = {n_cheb}  # experimental resolution override", definitions)
         if count != 1:
             raise ValueError("Could not apply unique N_cheb resolution override")
+
+    if dt0 is not None:
+        if not isinstance(dt0, (int, float)) or not 0 < float(dt0) < 1:
+            raise ValueError("dt0 must be a positive number smaller than 1")
+        pattern = r"(?m)^dt0\s*=\s*10\*\*\(-3\.\)#initial time-step$"
+        definitions, count = re.subn(pattern, f"dt0 = {float(dt0)!r}  # experimental time-step override", definitions)
+        if count != 1:
+            raise ValueError("Could not apply unique dt0 override")
 
     upstream_path = str(path.resolve().parent)
     if upstream_path not in sys.path:
