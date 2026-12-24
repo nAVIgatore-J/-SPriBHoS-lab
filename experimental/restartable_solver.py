@@ -56,6 +56,7 @@ def _transition(ns, s):
                                      fill_value="extrapolate")
         s[k] = np.asarray(fn(ns.x_excision))
     ns.derebc = float(np.dot(ns.Dexcision, s["e"])[-1])
+    s["derebc"] = ns.derebc
     s["past_position_horizon"] = s["r_horizon"]
     s["phase"] = "excision"
     return s
