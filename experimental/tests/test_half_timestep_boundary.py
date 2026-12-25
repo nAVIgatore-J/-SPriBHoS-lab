@@ -56,10 +56,15 @@ def _run(dt0,max_steps=16):
         values=ns.computation(dt,tn,state["R"],state["M"],state["e"],state["U"],state["A"],state["G"])
         uu,rr,mm,ee,aa,gg,_=values
         state={"U":uu,"R":rr,"M":mm,"e":ee,"A":aa,"G":gg}
+        rho=np.asarray(ee,dtype=float)
+        valid=np.flatnonzero(np.isfinite(rho))
+        rho_min=float(rho[valid[np.argmin(rho[valid])]]) if valid.size else None
+        rho_min_index=int(valid[np.argmin(rho[valid])]) if valid.size else None
         steps.append({"step":step,"time":tn,"dt":dt,
           "stages":events[first:],
           "final":{k:_stats(v) for k,v in state.items()},
-          "rho_min":float(np.nanmin(ee)),"rho_min_index":int(np.nanargmin(ee))})
+          "rho_min":rho_min,"rho_min_index":rho_min_index,
+          "all_state_finite":all(np.all(np.isfinite(v)) for v in state.values())})
         t=tn
         if any(not np.all(np.isfinite(v)) for v in state.values()): break
     return {"N":n,"dt0":dt0,"steps":steps}
