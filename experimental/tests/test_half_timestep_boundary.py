@@ -41,7 +41,15 @@ def _run(dt0,max_steps=16):
             term=np.divide(devep*Gp**2,ep*devRp)
         out=original_dynamic(Up,Rp,Mp,Ap,Gp,ep,devep,devRp,devUp)
         events.append({"rk_call":calls[0],"rho":_stats(ep),
-          "dev_rho":_stats(devep),"dev_R":_stats(devRp),
+          "dev_rho":_stats(devep),"dev_R":_stats(devRp),"dev_R_hotspots":_hot(devRp,ns.x),
+          "center_profile":{"indices":[2048,2047,2046,2045,2044],"r":ns.x[-5:].tolist(),
+            "rho":np.asarray(ep[-5:],dtype=float).tolist(),
+            "dev_rho":np.asarray(devep[-5:],dtype=float).tolist(),
+            "R":np.asarray(Rp[-5:],dtype=float).tolist(),
+            "dev_R":np.asarray(devRp[-5:],dtype=float).tolist(),
+            "U":np.asarray(Up[-5:],dtype=float).tolist(),
+            "dev_U":np.asarray(devUp[-5:],dtype=float).tolist(),
+            "G":np.asarray(Gp[-5:],dtype=float).tolist()},
           "pressure_term":_stats(term),
           "dev_rho_hotspots":_hot(devep,ns.x),
           "pressure_hotspots":_hot(term,ns.x),
