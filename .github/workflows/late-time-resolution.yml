@@ -1,0 +1,21 @@
+name: Late-time spatial resolution N1024 vs N2048
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "experimental/tests/test_late_time_profile_2048.py"
+      - ".github/workflows/late-time-resolution.yml"
+
+jobs:
+  late-time-resolution:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --upgrade pip numpy scipy sympy pytest
+      - run: python -m compileall -q upstream
+      - run: PYTHONPATH=experimental python -m pytest -q -s experimental/tests/test_late_time_profile_2048.py

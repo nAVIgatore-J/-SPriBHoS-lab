@@ -3,6 +3,10 @@ name: Validate checkpoint infrastructure
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "experimental/tests/test_late_time_profile_2048.py"
+      - ".github/workflows/late-time-resolution.yml"
+      - ".github/workflows/checkpoint-tests.yml"
   pull_request:
   workflow_dispatch:
 
