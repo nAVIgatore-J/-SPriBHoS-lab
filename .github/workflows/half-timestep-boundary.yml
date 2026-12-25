@@ -21,3 +21,5 @@ jobs:
       - run: PYTHONPATH=experimental python -m pytest -q -s experimental/tests/test_half_timestep_boundary.py
 
 # Re-run diagnostic after making the recorder robust to non-finite states.
+
+# Trigger center-regularity instrumentation.
