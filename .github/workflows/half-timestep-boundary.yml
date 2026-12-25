@@ -1,0 +1,21 @@
+name: N2048 half-timestep boundary-instability comparison
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "experimental/tests/test_half_timestep_boundary.py"
+      - ".github/workflows/half-timestep-boundary.yml"
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --upgrade pip numpy scipy sympy pytest
+      - run: python -m compileall -q upstream
+      - run: PYTHONPATH=experimental python -m pytest -q -s experimental/tests/test_half_timestep_boundary.py
