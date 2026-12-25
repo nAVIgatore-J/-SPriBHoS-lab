@@ -1,0 +1,21 @@
+name: Diagnose first invalid N2048 state
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "experimental/tests/test_first_invalid_diagnostics.py"
+      - ".github/workflows/first-invalid-diagnostics.yml"
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --upgrade pip numpy scipy sympy pytest
+      - run: python -m compileall -q upstream
+      - run: PYTHONPATH=experimental python -m pytest -q -s experimental/tests/test_first_invalid_diagnostics.py
