@@ -1,0 +1,20 @@
+name: Trace geometric radicand at RK stages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "experimental/tests/test_geometric_radicand_trace.py"
+      - ".github/workflows/geometric-radicand-trace.yml"
+
+jobs:
+  trace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --upgrade pip numpy scipy sympy pytest
+      - run: PYTHONPATH=experimental python -m pytest -q -s experimental/tests/test_geometric_radicand_trace.py
