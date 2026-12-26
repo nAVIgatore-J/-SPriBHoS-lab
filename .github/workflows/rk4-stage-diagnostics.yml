@@ -7,7 +7,7 @@ on:
       - "experimental/tests/test_rk4_stage_diagnostics.py"
       - "experimental/tests/test_rk4_timestep_convergence.py"
       - "experimental/tests/test_spatial_derivative_localization.py"
-      - "experimental/tests/test_matched_time_boundary_profiles.py"
+      - "experimental/tests/test_matched_time_boundary_profiles.py"\n      - "experimental/tests/test_nested_local_chebyshev_reconstruction.py"
       - ".github/workflows/rk4-stage-diagnostics.yml"
 
 jobs:
