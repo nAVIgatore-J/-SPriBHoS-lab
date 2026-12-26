@@ -9,9 +9,15 @@ from experimental.restartable_solver import _bind
 
 
 def _local_derivative(x, y, target_index, stencil_size, degree):
-    # Use the nearest points to the origin, scale coordinates for conditioning.
-    lo = max(0, target_index - stencil_size + 1)
-    ids = np.arange(lo, target_index + 1)
+    # Convert NumPy-style negative indices, then center the stencil locally.
+    target_index = int(target_index) % len(x)
+    half = stencil_size // 2
+    lo = max(0, target_index - half)
+    hi = min(len(x), lo + stencil_size)
+    lo = max(0, hi - stencil_size)
+    ids = np.arange(lo, hi)
+    if len(ids) <= degree:
+        raise ValueError("Insufficient local stencil points")
     xx = np.asarray(x[ids], dtype=float)
     yy = np.asarray(y[ids], dtype=float)
     x0 = float(x[target_index])
