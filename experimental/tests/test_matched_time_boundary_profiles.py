@@ -19,7 +19,7 @@ def _local_derivative_all(x, y, window=9, degree=6):
         lo = min(max(i-half, 0), y.size-window)
         hi = lo + window
         xx, yy = x[lo:hi], y[lo:hi]
-        if not (np.all(np.isfinite(xx)) and np.all(np.isfinite(yy)))):
+        if not (np.all(np.isfinite(xx)) and np.all(np.isfinite(yy))):
             continue
         scale = float(np.max(np.abs(xx-x[i])))
         if scale <= 0 or not np.isfinite(scale):
@@ -97,8 +97,8 @@ def _run(n, max_steps=3):
             "rho_nonpositive_count": int(np.count_nonzero(np.asarray(ep)<=0)),
             "mass_residual": _summary(mass_res),
             "mass_residual_relative": _summary(rel_mass),
-            "outer_edge_max_Uprime_error": float(np.nanmax(np.abs((spectral_du-local_du)[:max(1,int(.01*(n+1)))]))),
-            "inner_edge_max_Uprime_error": float(np.nanmax(np.abs((spectral_du-local_du)[-max(1,int(.01*(n+1))):]))),
+            "outer_edge_max_Uprime_error": _summary((spectral_du-local_du)[:max(1,int(.01*(n+1)))]),
+            "inner_edge_max_Uprime_error": _summary((spectral_du-local_du)[-max(1,int(.01*(n+1))):]),
             "profile": profile,
         })
         return original_dynamic(Up, Rp, Mp, Ap, Gp, ep, devep, devRp, devUp)
