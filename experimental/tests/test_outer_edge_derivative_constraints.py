@@ -41,7 +41,8 @@ def _run(n, steps=3):
                 "G2_rebuilt":float(1.+Up[j]**2-2.*Mp[j]/Rp[j]),
                 "G2_residual":float(Gp[j]**2-(1.+Up[j]**2-2.*Mp[j]/Rp[j])),
                 "dR":float(devRp[j]),
-                "mass_constraint_residual":float((ns.D@Mp)[j]-4.*np.pi*Gp[j]*ep[j]*Rp[j]**2),
+                "mass_constraint_residual_coordinate":float((ns.D@Mp)[j]-4.*np.pi*ep[j]*Rp[j]**2*devRp[j]),
+                "mass_constraint_residual_proper":float((ns.D@Mp)[j]/devRp[j]-4.*np.pi*Gp[j]*ep[j]*Rp[j]**2),
             })
         records.append(row)
         return Ut,Rt,Mt,et
