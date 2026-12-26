@@ -1,0 +1,20 @@
+name: Field-by-field first-invalid diagnosis
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "experimental/tests/test_field_by_field_first_invalid.py"
+      - ".github/workflows/field-by-field-first-invalid.yml"
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --upgrade pip numpy scipy sympy pytest
+      - run: PYTHONPATH=experimental python -m pytest -q -s experimental/tests/test_field_by_field_first_invalid.py
