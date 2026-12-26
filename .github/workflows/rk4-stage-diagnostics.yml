@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths:
       - "experimental/tests/test_rk4_stage_diagnostics.py"
-      - "experimental/tests/test_rk4_timestep_convergence.py"
+      - "experimental/tests/test_rk4_timestep_convergence.py"\n      - "experimental/tests/test_spatial_derivative_localization.py"
       - ".github/workflows/rk4-stage-diagnostics.yml"
 
 jobs:
