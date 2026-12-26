@@ -1,0 +1,20 @@
+name: Spectral versus local density-gradient diagnostic
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "experimental/tests/test_spectral_local_gradient.py"
+      - ".github/workflows/spectral-local-gradient.yml"
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --upgrade pip numpy scipy sympy pytest
+      - run: PYTHONPATH=experimental python -m pytest -q -s experimental/tests/test_spectral_local_gradient.py
