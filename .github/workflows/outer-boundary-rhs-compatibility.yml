@@ -1,0 +1,20 @@
+name: Outer boundary RHS compatibility
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "experimental/tests/test_outer_boundary_rhs_compatibility.py"
+      - ".github/workflows/outer-boundary-rhs-compatibility.yml"
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --upgrade pip numpy scipy sympy pytest
+      - run: PYTHONPATH=experimental python -m pytest -q -s experimental/tests/test_outer_boundary_rhs_compatibility.py
