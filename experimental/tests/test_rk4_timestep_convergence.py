@@ -9,13 +9,16 @@ from experimental.solver_loader import load_solver_definitions
 from experimental.restartable_solver import _bind
 
 
-def _local_edge_derivative(x, y, size=9, degree=6):
+def _local_edge_derivative(x, y, index=0, size=9, degree=6):
     xx = np.asarray(x[:size], dtype=float)
     yy = np.asarray(y[:size], dtype=float)
-    scale = float(np.max(np.abs(xx - xx[0])))
-    z = (xx - xx[0]) / scale
+    origin = float(xx[0])
+    scale = float(np.max(np.abs(xx - origin)))
+    z = (xx - origin) / scale
     coeff = np.polynomial.polynomial.polyfit(z, yy, degree)
-    return float(coeff[1] / scale)
+    z_eval = (float(x[index]) - origin) / scale
+    derivative_coeff = np.polynomial.polynomial.polyder(coeff)
+    return float(np.polynomial.polynomial.polyval(z_eval, derivative_coeff) / scale)
 
 
 def _finite_summary(values):
@@ -59,7 +62,7 @@ def _run(dt0, n=4096, target_time=1.003):
             "dU_spectral_outer": float(devUp[0]),
             "dU_local9_outer": _local_edge_derivative(ns.x, Up),
             "dU_spectral_j1": float(devUp[1]),
-            "dU_local9_j1": _local_edge_derivative(ns.x, Up),
+            "dU_local9_j1": _local_edge_derivative(ns.x, Up, index=1),
             "rho_finite": int(np.isfinite(ep).sum()),
             "devR_finite": int(np.isfinite(devRp).sum()),
             "max_abs_mass_residual_sampled": float(
