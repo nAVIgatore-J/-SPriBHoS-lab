@@ -137,3 +137,4 @@ def test_nested_local_chebyshev_derivative_reconstruction():
     print("NESTED_LOCAL_CHEBYSHEV_RECONSTRUCTION="+json.dumps(results, sort_keys=True))
     assert set(results) == {"1024", "2048", "4096"}
     assert all(len(results[str(n)]["steps"]) >= 1 for n in (1024, 2048, 4096))
+
