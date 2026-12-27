@@ -14,7 +14,8 @@ on:
       - "experimental/tests/test_U_rhs_decomposition.py"
       - "experimental/tests/test_matched_time_timestep_sensitivity.py"
       - "experimental/tests/test_matched_time_profile_localization.py"
-      - "experimental/tests/test_boundary_origin_localization.py"
+      - "experimental/tests/test_boundary_origin_localization.py experimental/tests/test_outer_neumann_evolution_compatibility.py"
+      - "experimental/tests/test_outer_neumann_evolution_compatibility.py"
       - ".github/workflows/rk4-stage-diagnostics.yml"
 
 jobs:
