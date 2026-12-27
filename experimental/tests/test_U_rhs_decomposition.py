@@ -58,15 +58,19 @@ def _run(n,max_steps=3):
         # Exact algebraic terms from the unmodified upstream RHS.
         with np.errstate(divide="ignore",invalid="ignore",over="ignore"):
             pressure=4.*np.pi*Rp*ns.w*ep
-            mass=np.asarray(Mp)/np.asarray(Rp)**2
+            # Match the upstream center regularization exactly:
+            # mass fraction uses M/R^2 except at the center, where it is set to 0.
+            mass_fraction=np.asarray(Mp)[:-1]/np.asarray(Rp)[:-1]**2
+            mass_fraction=np.insert(mass_fraction,len(mass_fraction),0.)
             gradient=(ns.w/(1.+ns.w))*(np.asarray(devep)*np.asarray(Gp)**2)/(np.asarray(ep)*np.asarray(devRp))
             u_pressure=-np.asarray(Ap)*pressure
-            u_mass=-np.asarray(Ap)*mass
+            u_mass=-np.asarray(Ap)*mass_fraction
             u_gradient=-np.asarray(Ap)*gradient
             u_rhs=u_pressure+u_mass+u_gradient
-            expansion=2.*np.asarray(Up)/np.asarray(Rp)
-            velocity_gradient=np.asarray(devUp)/np.asarray(devRp)
-            e_expansion=-np.asarray(Ap)*np.asarray(ep)*(1.+ns.w)*expansion
+            # Upstream replaces U/R at the center with the limiting derivative U'/R'.
+            ratio_ur=np.asarray(Up)[:-1]/np.asarray(Rp)[:-1]
+            ratio_ur=np.insert(ratio_ur,len(ratio_ur),velocity_gradient[-1])
+            e_expansion=-np.asarray(Ap)*np.asarray(ep)*(1.+ns.w)*(2.*ratio_ur)
             e_velocity_gradient=-np.asarray(Ap)*np.asarray(ep)*(1.+ns.w)*velocity_gradient
             e_rhs=e_expansion+e_velocity_gradient
         call=len(records)
@@ -124,4 +128,6 @@ def test_U_rhs_decomposition():
     assert set(results)=={"1024","2048","4096"}
     for n in (1024,2048,4096):
         assert len(results[str(n)]["steps"])>=1
-        assert results[str(n)]["steps"][0]["stages"][0]["terms"]["U_rhs"]["finite"]
+        first=results[str(n)]["steps"][0]["stages"][0]["terms"]
+        assert first["U_rhs"]["finite"]
+        assert first["e_rhs"]["finite"]
