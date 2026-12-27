@@ -1,4 +1,4 @@
-name: Instrument RK4 stages and test timestep convergence
+name: Instrument RK4 stages, timestep convergence and spectral modal decay
 
 on:
   push:
