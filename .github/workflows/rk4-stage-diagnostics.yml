@@ -10,7 +10,8 @@ on:
       - "experimental/tests/test_matched_time_boundary_profiles.py"
       - "experimental/tests/test_nested_local_chebyshev_reconstruction.py"
       - "experimental/tests/test_spectral_coefficient_decay.py"
-      - "experimental/tests/test_static_G_radicand_decomposition.py"
+      - "experimental/tests/test_static_G_radicand_decomposition.py experimental/tests/test_U_rhs_decomposition.py"
+      - "experimental/tests/test_U_rhs_decomposition.py"
       - ".github/workflows/rk4-stage-diagnostics.yml"
 
 jobs:
