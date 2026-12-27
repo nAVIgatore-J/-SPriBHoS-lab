@@ -63,6 +63,7 @@ def _run(n,max_steps=3):
             mass_fraction=np.asarray(Mp)[:-1]/np.asarray(Rp)[:-1]**2
             mass_fraction=np.insert(mass_fraction,len(mass_fraction),0.)
             gradient=(ns.w/(1.+ns.w))*(np.asarray(devep)*np.asarray(Gp)**2)/(np.asarray(ep)*np.asarray(devRp))
+            velocity_gradient=np.asarray(devUp)/np.asarray(devRp)
             u_pressure=-np.asarray(Ap)*pressure
             u_mass=-np.asarray(Ap)*mass_fraction
             u_gradient=-np.asarray(Ap)*gradient
