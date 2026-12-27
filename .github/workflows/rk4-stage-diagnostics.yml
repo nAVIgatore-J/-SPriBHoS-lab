@@ -9,7 +9,7 @@ on:
       - "experimental/tests/test_spatial_derivative_localization.py"
       - "experimental/tests/test_matched_time_boundary_profiles.py"
       - "experimental/tests/test_nested_local_chebyshev_reconstruction.py"
-      - "experimental/tests/test_spectral_coefficient_decay.py"
+      - "experimental/tests/test_spectral_coefficient_decay.py"\n      - "experimental/tests/test_spectral_field_localization.py"
       - ".github/workflows/rk4-stage-diagnostics.yml"
 
 jobs:
