@@ -23,7 +23,8 @@ on:
       - "experimental/tests/test_spatial_origin_localization_multiresolution.py"
       - "experimental/tests/test_boundary_center_regularity_validation.py"
       - "experimental/tests/test_boundary_center_temporal_growth.py"
-      - "experimental/tests/test_horizon_extraction_robustness.py"
+      - "experimental/tests/test_horizon_extraction_robustness.py experimental/tests/test_compaction_peak_long_evolution.py"
+      - "experimental/tests/test_compaction_peak_long_evolution.py"
       - ".github/workflows/rk4-stage-diagnostics.yml"
 
 jobs:
