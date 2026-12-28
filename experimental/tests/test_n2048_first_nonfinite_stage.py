@@ -31,7 +31,7 @@ def _array_stats(values, x):
     }
 
 
-def _run(dt0, max_steps=12):
+def _run(dt0, target_time=None, max_steps=24):
     n = 2048
     ns = load_solver_definitions(n_cheb=n, dt0=dt0)
     kb = ns.curvature_profile(ns.x, ns.rmww)
@@ -91,6 +91,8 @@ def _run(dt0, max_steps=12):
     steps = []
     for step in range(1, max_steps + 1):
         dt = float(dt0 * np.sqrt(t))
+        if target_time is not None:
+            dt = min(dt, float(target_time - t))
         tn = t + dt
         event_start = len(events)
         values = ns.computation(dt, tn, state["R"], state["M"], state["e"],
@@ -111,14 +113,22 @@ def _run(dt0, max_steps=12):
         if not all(finite.values()):
             break
     return {"N": n, "dt0": float(dt0), "reached_time": t,
+            "target_time": float(target_time) if target_time is not None else None,
+            "target_reached": bool(target_time is not None and t >= target_time - 1.e-14),
+            "terminal_fields_finite": bool(all(steps[-1]["fields_finite"].values())) if steps else False,
             "steps": steps, "diagnostic_feedback": False,
             "upstream_solver_modified": False}
 
 
 def test_n2048_first_nonfinite_stage_localization():
-    results = [_run(1.0e-3), _run(5.0e-4)]
+    coarse = _run(1.0e-3)
+    # Compare the half-step run at the exact physical time where the coarse
+    # run first loses finiteness. The last fine step is shortened if needed.
+    fine = _run(5.0e-4, target_time=coarse["reached_time"])
+    results = [coarse, fine]
     print("N2048_FIRST_NONFINITE_STAGE=" + json.dumps(results, sort_keys=True))
-    assert len(results) == 2
-    assert all(result["steps"] for result in results)
-    assert all(any(not all(step["fields_finite"].values())
-                   for step in result["steps"]) for result in results)
+    assert coarse["steps"] and fine["steps"]
+    assert not coarse["terminal_fields_finite"]
+    # The finer run may remain regular to the matched target or fail earlier;
+    # either is a valid diagnostic outcome, not a test assertion failure.
+    assert fine["target_reached"] or not fine["terminal_fields_finite"]
