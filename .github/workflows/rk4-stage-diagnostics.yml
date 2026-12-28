@@ -24,7 +24,7 @@ on:
       - "experimental/tests/test_boundary_center_regularity_validation.py"
       - "experimental/tests/test_boundary_center_temporal_growth.py"
       - "experimental/tests/test_compaction_peak_long_evolution.py"
-      - "experimental/tests/test_n2048_first_nonfinite_stage.py"
+      - "experimental/tests/test_n2048_first_nonfinite_stage.py"\n      - "experimental/tests/test_n2048_three_timestep_convergence.py"
       - ".github/workflows/rk4-stage-diagnostics.yml"
 
 jobs:
