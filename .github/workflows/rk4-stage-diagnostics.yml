@@ -18,7 +18,8 @@ on:
       - "experimental/tests/test_outer_neumann_evolution_compatibility.py"
       - "experimental/tests/test_outer_neumann_kinematic_decomposition.py"
       - "experimental/tests/test_outer_neumann_initial_vs_evolved.py"
-      - "experimental/tests/test_outer_spectral_vs_local_kinematic_feedback.py"
+      - "experimental/tests/test_outer_spectral_vs_local_kinematic_feedback.py experimental/tests/test_outer_local_stencil_robustness.py"
+      - "experimental/tests/test_outer_local_stencil_robustness.py"
       - ".github/workflows/rk4-stage-diagnostics.yml"
 
 jobs:
