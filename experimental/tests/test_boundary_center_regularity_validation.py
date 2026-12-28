@@ -80,7 +80,7 @@ def _center_parity_fit(x, U, R, e, window, degree):
         "B_center": _finite(b0), "B_r2_coefficient": _finite(b2),
         "Bprime_first_positive_node": _finite(bprime_near),
         "eprime_first_positive_node": _finite(eprime_near),
-        "V_first_positive_node": _finite(v[0]),
+        "V_first_positive_node": _finite(v[-1]),
         "Rprime_min_fit": _finite(np.min(np.abs(dr))),
     }
 
