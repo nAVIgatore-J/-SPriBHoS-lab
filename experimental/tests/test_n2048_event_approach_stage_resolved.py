@@ -88,7 +88,7 @@ def _run(dt0):
                                where=np.asarray(Rpc) != 0)
         q = 1.0 + np.asarray(Upc, dtype=float)**2 - 2.0*mass_ratio
         rec = {
-            "static_call": static_calls[0],
+            "kind": "static", "static_call": static_calls[0],
             "rho_min": _finite_min_location(rho, x),
             "rho_nonpositive_indices": np.flatnonzero(rho <= 0.0)[:12].tolist(),
             "Q_min": _finite_min_location(q, x),
@@ -106,16 +106,19 @@ def _run(dt0):
     def dynamic_probe(Up, Rp, Mp, Ap, Gp, ep, devep, devRp, devUp):
         dynamic_calls[0] += 1
         result = original_dynamic(Up, Rp, Mp, Ap, Gp, ep, devep, devRp, devUp)
-        stage_records[-1]["dynamic_call"] = dynamic_calls[0]
-        stage_records[-1]["rhs_finite"] = {
-            name: bool(np.all(np.isfinite(value)))
-            for name, value in zip(("Ut", "Rt", "Mt", "et"), result)
-        }
-        stage_records[-1]["G_finite"] = bool(np.all(np.isfinite(Gp)))
-        stage_records[-1]["G_nonfinite_indices"] = np.flatnonzero(
-            ~np.isfinite(Gp))[:12].tolist()
-        stage_records[-1]["min_abs_Rprime"] = float(
-            np.nanmin(np.abs(np.asarray(devRp, dtype=float))))
+        stage_records.append({
+            "kind": "dynamic",
+            "dynamic_call": dynamic_calls[0],
+            "rhs_finite": {
+                name: bool(np.all(np.isfinite(value)))
+                for name, value in zip(("Ut", "Rt", "Mt", "et"), result)
+            },
+            "G_finite": bool(np.all(np.isfinite(Gp))),
+            "G_nonfinite_indices": np.flatnonzero(
+                ~np.isfinite(Gp))[:12].tolist(),
+            "min_abs_Rprime": float(
+                np.nanmin(np.abs(np.asarray(devRp, dtype=float)))),
+        })
         return result
 
     _bind(ns, system_static=static_probe, system_dynamic_RK=dynamic_probe)
@@ -147,9 +150,9 @@ def _run(dt0):
 
         for rec in records:
             kinds = []
-            if rec["rho_nonpositive_indices"]:
+            if rec.get("rho_nonpositive_indices"):
                 kinds.append("density_nonpositive")
-            if rec["Q_nonpositive_indices"]:
+            if rec.get("Q_nonpositive_indices"):
                 kinds.append("Q_nonpositive")
             if rec.get("G_nonfinite_indices"):
                 kinds.append("G_nonfinite")
@@ -157,8 +160,8 @@ def _run(dt0):
                 kinds.append("rhs_nonfinite")
             if kinds and first_event is None:
                 first_event = {"step": step, "time": float(t_next),
-                               "static_call": rec["static_call"], "events": kinds,
-                               "rho_min": rec["rho_min"], "Q_min": rec["Q_min"]}
+                               "static_call": rec.get("static_call"), "dynamic_call": rec.get("dynamic_call"), "events": kinds,
+                               "rho_min": rec.get("rho_min"), "Q_min": rec.get("Q_min")}
         if not all(finite.values()):
             if first_event is None:
                 first_event = {"step": step, "time": float(t_next),
