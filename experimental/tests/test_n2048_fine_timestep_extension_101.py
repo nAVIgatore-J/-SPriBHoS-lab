@@ -170,7 +170,7 @@ def test_n2048_fine_timestep_extension_to_101():
     if all(r["target_reached"] and r["all_terminal_fields_finite"] for r in runs):
         comparisons = {name: _error(runs[0]["final_fields"][name],
                                      runs[1]["final_fields"][name])
-                       for name in ("e","U","R","M","A","G","Q_final")}
+                       for name in ("e","U","R","M","A","G")}\n        comparisons["Q"] = _error(runs[0]["Q_final"], runs[1]["Q_final"])
     result = {"N": N, "target_time": TARGET_TIME, "runs": runs,
               "fine_timestep_profile_comparison": comparisons,
               "diagnostic_feedback": False, "upstream_solver_modified": False}
