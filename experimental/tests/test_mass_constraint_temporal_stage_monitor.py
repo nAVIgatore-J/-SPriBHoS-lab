@@ -41,7 +41,6 @@ def _constraint_record(x, D, M, R, e, include_local):
         "active_point_count": int(np.count_nonzero(mask)),
         "global_scale_linf": global_scale,
         "max_absolute_radius": float(x[int(np.argmax(np.abs(residual)))]),
-        "min_Q": float(np.min(1.0+np.asarray(M*0.0)+0.0)), # overwritten by caller
     }
     if include_local:
         local = {}
