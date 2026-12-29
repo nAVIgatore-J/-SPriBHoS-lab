@@ -1,0 +1,24 @@
+name: N2048 stage-resolved event approach
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "experimental/tests/test_n2048_event_approach_stage_resolved.py"
+      - "experimental/solver_loader.py"
+      - "experimental/restartable_solver.py"
+      - "upstream/SPriBHoS_excision.py"
+      - ".github/workflows/n2048-event-approach.yml"
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --upgrade pip numpy scipy sympy pytest
+      - run: python -m compileall -q upstream experimental
+      - run: PYTHONPATH=experimental python -m pytest -q -s experimental/tests/test_n2048_event_approach_stage_resolved.py
