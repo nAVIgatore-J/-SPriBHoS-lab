@@ -1,6 +1,6 @@
-"""Fine-timestep extension to t=1.01 with RK-stage regularity diagnostics.
+"""Fine-timestep extension to t=1.02 with RK-stage regularity diagnostics.
 
-Compares dt0=2.5e-4 and 1.25e-4 at N=2048. Records positivity,
+Compares three fine timesteps at N=2048. Records positivity,
 finite RHS, min |R'|, center parity fit, outer Q and kinematic B'.
 Diagnostics are observational only; upstream solver is not modified.
 """
@@ -12,8 +12,8 @@ from experimental.solver_loader import load_solver_definitions
 from experimental.restartable_solver import _bind
 
 N = 2048
-TARGET_TIME = 1.01
-DT_VALUES = (2.5e-4, 1.25e-4)
+TARGET_TIME = 1.02
+DT_VALUES = (2.5e-4, 1.25e-4, 6.25e-5)
 STENCILS = (9, 13, 17, 21)
 
 
@@ -164,17 +164,22 @@ def _error(a, b):
     }
 
 
-def test_n2048_fine_timestep_extension_to_101():
+def test_n2048_fine_timestep_extension_to_102():
     runs = [_run(v) for v in DT_VALUES]
     comparisons = {}
     if all(r["target_reached"] and r["all_terminal_fields_finite"] for r in runs):
-        comparisons = {name: _error(runs[0]["final_fields"][name],
-                                     runs[1]["final_fields"][name])
-                       for name in ("e","U","R","M","A","G")}
-        comparisons["Q"] = _error(runs[0]["Q_final"], runs[1]["Q_final"])
+        for i, j in ((0, 1), (1, 2), (0, 2)):
+            pair = "dt" + str(DT_VALUES[i]) + "_vs_dt" + str(DT_VALUES[j])
+            comparisons[pair] = {
+                name: _error(runs[i]["final_fields"][name],
+                             runs[j]["final_fields"][name])
+                for name in ("e", "U", "R", "M", "A", "G")
+            }
+            comparisons[pair]["Q"] = _error(runs[i]["Q_final"], runs[j]["Q_final"])
     result = {"N": N, "target_time": TARGET_TIME, "runs": runs,
               "fine_timestep_profile_comparison": comparisons,
               "diagnostic_feedback": False, "upstream_solver_modified": False}
-    print("N2048_FINE_TIMESTEP_EXTENSION_101=" + json.dumps(result, sort_keys=True))
-    assert len(runs) == 2
-    assert all(r["steps"] > 0 for r in runs)
+    print("N2048_FINE_TIMESTEP_EXTENSION_102=" + json.dumps(result, sort_keys=True))
+    assert len(runs) == 3
+    assert all(r["target_reached"] for r in runs), "A timestep failed to reach t=1.02"
+    assert all(r["all_terminal_fields_finite"] for r in runs), "A run ended with non-finite fields"
