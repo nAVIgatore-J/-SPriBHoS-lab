@@ -138,7 +138,7 @@ def _run(n, dt0):
         state["M"], state["R"], out=np.zeros_like(state["M"]),
         where=state["R"] != 0)
     return {
-        "N": n, "dt0": dt0, "reached_time": t, "target_reached": t >= TARGET_TIME-1.e-14,
+        "N": n, "x": x.tolist(), "dt0": dt0, "reached_time": t, "target_reached": t >= TARGET_TIME-1.e-14,
         "steps": len(steps), "all_terminal_fields_finite": all(
             np.all(np.isfinite(v)) for v in state.values()),
         "rho_min_final": _min_location(state["e"], x),
@@ -152,15 +152,29 @@ def _run(n, dt0):
     }
 
 
-def _error(a, b):
-    a, b = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
+def _error(a, xa, b, xb):
+    a, xa = np.asarray(a, dtype=float), np.asarray(xa, dtype=float)
+    b, xb = np.asarray(b, dtype=float), np.asarray(xb, dtype=float)
+    # Compare on the finer run's physical radial nodes, not by array index.
+    if len(xa) >= len(xb):
+        xref = xa
+    else:
+        xref = xb
+    order_a = np.argsort(xa)
+    order_b = np.argsort(xb)
+    order_ref = np.argsort(xref)
+    xref_sorted = xref[order_ref]
+    aa = np.interp(xref_sorted, xa[order_a], a[order_a])
+    bb = np.interp(xref_sorted, xb[order_b], b[order_b])
+    delta = aa-bb
+    scale_l2 = max(np.linalg.norm(aa), np.linalg.norm(bb), 1.e-300)
+    scale_inf = max(np.max(np.abs(aa)), np.max(np.abs(bb)), 1.e-300)
+    k = int(np.argmax(np.abs(delta)))
     return {
-        "relative_l2_symmetric": float(np.linalg.norm(a-b) /
-            max(np.linalg.norm(a), np.linalg.norm(b), 1.e-300)),
-        "relative_linf_symmetric": float(np.max(np.abs(a-b)) /
-            max(np.max(np.abs(a)), np.max(np.abs(b)), 1.e-300)),
-        "max_abs": float(np.max(np.abs(a-b))),
-        "max_abs_index": int(np.argmax(np.abs(a-b))),
+        "relative_l2_symmetric": float(np.linalg.norm(delta)/scale_l2),
+        "relative_linf_symmetric": float(np.max(np.abs(delta))/scale_inf),
+        "max_abs": float(np.max(np.abs(delta))),
+        "max_abs_radius": float(xref_sorted[k]),
     }
 
 
@@ -171,11 +185,11 @@ def test_spatial_resolution_convergence_to_102():
         for i, j in ((0, 1), (1, 2), (0, 2)):
             pair = "N" + str(N_VALUES[i]) + "_vs_N" + str(N_VALUES[j])
             comparisons[pair] = {
-                name: _error(runs[i]["final_fields"][name],
-                             runs[j]["final_fields"][name])
+                name: _error(runs[i]["final_fields"][name], runs[i]["x"],
+                             runs[j]["final_fields"][name], runs[j]["x"])
                 for name in ("e", "U", "R", "M", "A", "G")
             }
-            comparisons[pair]["Q"] = _error(runs[i]["Q_final"], runs[j]["Q_final"])
+            comparisons[pair]["Q"] = _error(runs[i]["Q_final"], runs[i]["x"], runs[j]["Q_final"], runs[j]["x"])
     result = {"N_values": N_VALUES, "dt0": DT0, "target_time": TARGET_TIME,
               "runs": [{k:v for k,v in r.items() if k not in ("final_fields","Q_final","step_records")} for r in runs],
               "spatial_profile_comparison": comparisons,
