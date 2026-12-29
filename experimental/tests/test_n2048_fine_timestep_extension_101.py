@@ -104,7 +104,7 @@ def _run(dt0):
     t = float(ns.t_initial)
     steps = []
     first_event = None
-    while t < TARGET_TIME - 1.e-14 and len(steps) < 120:
+    while t < TARGET_TIME - 1.e-14 and len(steps) < 500:
         dt = min(float(dt0*np.sqrt(t)), TARGET_TIME-t)
         tn = t + dt
         start = len(records)
