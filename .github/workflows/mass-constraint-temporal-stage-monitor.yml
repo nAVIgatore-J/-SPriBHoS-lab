@@ -1,0 +1,25 @@
+name: Temporal stage monitor for Misner-Sharp mass constraint
+
+on:
+  push:
+    paths:
+      - "experimental/tests/test_mass_constraint_temporal_stage_monitor.py"
+      - "experimental/tests/test_mass_constraint_local_integrated_validation.py"
+      - "experimental/tests/test_spatial_resolution_convergence_102.py"
+      - "experimental/**"
+      - "upstream/**"
+      - ".github/workflows/mass-constraint-temporal-stage-monitor.yml"
+  workflow_dispatch:
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --upgrade pip numpy scipy sympy pytest
+      - run: python -m compileall -q upstream experimental
+      - run: PYTHONPATH=experimental python -m pytest -q -s experimental/tests/test_mass_constraint_temporal_stage_monitor.py
