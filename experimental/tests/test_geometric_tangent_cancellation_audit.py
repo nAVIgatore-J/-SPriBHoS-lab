@@ -88,12 +88,14 @@ def _calculate(n_cheb, epsilon):
     ratio[valid] = (
         M[valid] / R[valid]
     )
-    q_complex = (
-        1.0 + (U.astype(complex) + 1j*h*Ut)**2
+    q_complex = np.zeros(R.shape, dtype=complex)
+    q_complex[valid] = (
+        1.0 + (U[valid].astype(complex) + 1j*h*Ut[valid])**2
         - 2.0 * (
-            M.astype(complex) + 1j*h*Mt
-        ) / (R.astype(complex) + 1j*h*Rt)
+            M[valid].astype(complex) + 1j*h*Mt[valid]
+        ) / (R[valid].astype(complex) + 1j*h*Rt[valid])
     )
+    # At the regularized centre the solver convention sets M/R to zero.
     q_complex[-1] = 1.0 + (
         U[-1] + 1j*h*Ut[-1]
     )**2
