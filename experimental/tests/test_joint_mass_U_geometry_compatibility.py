@@ -1,13 +1,7 @@
 """Joint instantaneous compatibility test for mass, acceleration and geometry.
 
-At one common state, compare:
-1) direct C_t with the analytic closure-defect formula;
-2) the implemented U_t with its A-gradient rewrite;
-3) the tangent derivative of Q=G^2 with a centered directional finite
-   difference along (U_t,R_t,M_t).
-
-This is a diagnostic identity test, not a time-evolution stability proof.
-Upstream solver is never modified.
+Uses complex-step differentiation and an independently arranged quotient rule
+for the geometric tangent. Upstream solver is never modified.
 """
 import json
 import numpy as np
@@ -54,33 +48,31 @@ def _one(epsilon):
     Ut, Rt, Mt, et = ns.system_dynamic_RK(
         U, R, M, At, G, e, er_rhs, Rr, Ur)
 
-    # 1. Mass-constraint propagation.
     Ct_direct = D@Mt-4.0*np.pi*(
         et*R**2*Rr+2.0*e*R*Rt*Rr+e*R**2*(D@Rt))
     Ct_pred = -4.0*np.pi*At*e*(1.0+ns.w)*U*R**2*Rr*(
         Ar/At+(ns.w/(1.0+ns.w))*er/e)
 
-    # 2. Acceleration equation in A-gradient form.
     mass = np.zeros_like(R)
     mass[:-1] = M[:-1]/R[:-1]**2
     U_rewrite = -At*(4.0*np.pi*ns.w*R*e+mass)+Ar*G**2/Rr
 
-    # 3. Geometric tangent, checked against an independent finite difference.
     q0 = _q(U, R, M)
-    qt_chain = 2.0*U*Ut-2.0*Mt/np.where(np.arange(N+1)==N, 1.0, R) 
+    qt_chain = 2.0*U*Ut-2.0*Mt/np.where(
+        np.arange(N+1)==N, 1.0, R)
     qt_chain[:-1] += 2.0*M[:-1]*Rt[:-1]/R[:-1]**2
-    sl = slice(2, -2)
-    # Complex-step directional derivative: avoids subtractive cancellation.
+
     q_complex = _q(U.astype(complex)+1j*COMPLEX_STEP*Ut,
                    R.astype(complex)+1j*COMPLEX_STEP*Rt,
                    M.astype(complex)+1j*COMPLEX_STEP*Mt)
     qt_complex = np.imag(q_complex)/COMPLEX_STEP
 
-    # Algebraically independent quotient-rule evaluation of d(M/R)/dt.
     ratio_t = Mt/R-(M/R)*(Rt/R)
     qt_quotient = 2.0*U*Ut-2.0*ratio_t
     sl = slice(2, -2)
 
+    arrays = (Ct_direct, Ct_pred, Ut, U_rewrite, qt_chain,
+              qt_complex, qt_quotient, q0)
     return {
         "epsilon": float(epsilon),
         "mass_propagation_identity_rel_l2": _rel(Ct_direct, Ct_pred, sl),
@@ -88,12 +80,12 @@ def _one(epsilon):
         "mass_predicted_ct_l2": float(np.linalg.norm(Ct_pred[sl])),
         "U_rewrite_rel_l2": _rel(Ut, U_rewrite, sl),
         "U_rhs_l2": float(np.linalg.norm(Ut[sl])),
-        "G_squared_tangent_fd_scan": fd_scan,
-        "G_squared_tangent_fd_best_rel_l2": min(v["relative_l2"] for v in fd_scan),
+        "G_squared_tangent_complex_step_rel_l2": _rel(qt_chain, qt_complex, sl),
+        "G_squared_tangent_quotient_rel_l2": _rel(qt_chain, qt_quotient, sl),
+        "G_squared_tangent_complex_step_linf": float(
+            np.max(np.abs((qt_chain-qt_complex)[sl]))),
         "min_Q": float(np.min(q0[sl])),
-        "all_finite": bool(all(np.all(np.isfinite(v)) for v in
-                               (Ct_direct, Ct_pred, Ut, U_rewrite,
-                                qt_chain, qt_complex, qt_quotient, q0))),
+        "all_finite": bool(all(np.all(np.isfinite(v)) for v in arrays)),
     }
 
 
@@ -109,7 +101,5 @@ def test_joint_mass_U_geometry_compatibility():
     assert results[0]["mass_propagation_identity_rel_l2"] < 2.e-3
     assert results[1]["mass_propagation_identity_rel_l2"] < 5.e-5
     assert max(r["U_rewrite_rel_l2"] for r in results) < 2.e-5
-    assert max(r["G_squared_tangent_complex_step_rel_l2"] for r in results) < 2.e-10\n    assert max(r["G_squared_tangent_quotient_rel_l2"] for r in results) < 2.e-10
-
-
-
+    assert max(r["G_squared_tangent_complex_step_rel_l2"] for r in results) < 2.e-10
+    assert max(r["G_squared_tangent_quotient_rel_l2"] for r in results) < 2.e-10
