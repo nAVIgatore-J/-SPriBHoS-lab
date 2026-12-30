@@ -99,3 +99,4 @@ def test_mass_constraint_closure_identity():
     assert max(r["identity_relative_l2"] for r in results) < 2.0e-5
     assert results[0]["predicted_ct_l2"] < results[-1]["predicted_ct_l2"]
     assert results[-1]["predicted_ct_l2"] > 1.0e-5
+
