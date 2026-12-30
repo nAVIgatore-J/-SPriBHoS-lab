@@ -127,3 +127,4 @@ def test_geometric_G_closure_and_temporal_tangent():
           "identity": "G^2 = 1 + U^2 - 2 M/R; G_t derived from U_t,R_t,M_t",
           "diagnostic_feedback": False, "upstream_solver_modified": False}, sort_keys=True))
     assert all(r["target_reached"] and r["all_fields_finite"] for r in runs)
+
