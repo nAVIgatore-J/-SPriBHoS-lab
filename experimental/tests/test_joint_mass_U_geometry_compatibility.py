@@ -67,7 +67,9 @@ def _one(epsilon):
                    M.astype(complex)+1j*COMPLEX_STEP*Mt)
     qt_complex = np.imag(q_complex)/COMPLEX_STEP
 
-    ratio_t = Mt/R-(M/R)*(Rt/R)
+    ratio_t = np.zeros_like(R)
+    ratio_t[:-1] = (Mt[:-1]/R[:-1]
+                    -(M[:-1]/R[:-1])*(Rt[:-1]/R[:-1]))
     qt_quotient = 2.0*U*Ut-2.0*ratio_t
     sl = slice(2, -2)
 
