@@ -32,7 +32,7 @@ def _linf(a):
 def _q(U, R, M):
     ratio = np.zeros(R.shape, dtype=np.result_type(U, R, M))
     # The centre has R=0. Exclude it before division; no divide-then-overwrite.
-    ratio[1:] = M[1:] / R[1:]
+    ratio[:-1] = M[:-1] / R[:-1]
     return 1.0 + U**2 - 2.0 * ratio
 
 
@@ -70,7 +70,7 @@ def _calculate(n_cheb, epsilon):
     term_u = np.zeros_like(R)
     term_m = np.zeros_like(R)
     term_r = np.zeros_like(R)
-    valid = np.arange(R.size) > 0
+    valid = np.arange(R.size) < (R.size - 1)
     term_u[valid] = 2.0 * U[valid] * Ut[valid]
     term_m[valid] = -2.0 * Mt[valid] / R[valid]
     term_r[valid] = 2.0 * M[valid] * Rt[valid] / R[valid]**2
