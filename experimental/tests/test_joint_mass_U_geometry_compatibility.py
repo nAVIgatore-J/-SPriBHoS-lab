@@ -16,7 +16,7 @@ from experimental.solver_loader import load_solver_definitions
 
 N = 1024
 PERTURBATIONS = (0.0, 1.0e-3)
-FD_STEPS = (1.0e-3, 1.0e-4, 1.0e-5, 1.0e-6, 1.0e-7)
+COMPLEX_STEP = 1.0e-20
 
 
 def _rel(a, b, sl):
@@ -26,7 +26,7 @@ def _rel(a, b, sl):
 
 
 def _q(U, R, M):
-    ratio = np.zeros_like(R, dtype=float)
+    ratio = np.zeros_like(R, dtype=np.result_type(R, M))
     ratio[:-1] = M[:-1]/R[:-1]
     return 1.0+U**2-2.0*ratio
 
@@ -70,16 +70,16 @@ def _one(epsilon):
     qt_chain = 2.0*U*Ut-2.0*Mt/np.where(np.arange(N+1)==N, 1.0, R) 
     qt_chain[:-1] += 2.0*M[:-1]*Rt[:-1]/R[:-1]**2
     sl = slice(2, -2)
-    fd_scan = []
-    for h in FD_STEPS:
-        q_plus = _q(U+h*Ut, R+h*Rt, M+h*Mt)
-        q_minus = _q(U-h*Ut, R-h*Rt, M-h*Mt)
-        qt_fd = (q_plus-q_minus)/(2.0*h)
-        fd_scan.append({
-            "h": h,
-            "relative_l2": _rel(qt_chain, qt_fd, sl),
-            "absolute_linf": float(np.max(np.abs((qt_chain-qt_fd)[sl]))),
-        })
+    # Complex-step directional derivative: avoids subtractive cancellation.
+    q_complex = _q(U.astype(complex)+1j*COMPLEX_STEP*Ut,
+                   R.astype(complex)+1j*COMPLEX_STEP*Rt,
+                   M.astype(complex)+1j*COMPLEX_STEP*Mt)
+    qt_complex = np.imag(q_complex)/COMPLEX_STEP
+
+    # Algebraically independent quotient-rule evaluation of d(M/R)/dt.
+    ratio_t = Mt/R-(M/R)*(Rt/R)
+    qt_quotient = 2.0*U*Ut-2.0*ratio_t
+    sl = slice(2, -2)
 
     return {
         "epsilon": float(epsilon),
@@ -93,14 +93,14 @@ def _one(epsilon):
         "min_Q": float(np.min(q0[sl])),
         "all_finite": bool(all(np.all(np.isfinite(v)) for v in
                                (Ct_direct, Ct_pred, Ut, U_rewrite,
-                                qt_chain, q0))),
+                                qt_chain, qt_complex, qt_quotient, q0))),
     }
 
 
 def test_joint_mass_U_geometry_compatibility():
     results = [_one(eps) for eps in PERTURBATIONS]
     print("JOINT_MASS_U_GEOMETRY="+json.dumps({
-        "N": N, "fd_steps": FD_STEPS, "results": results,
+        "N": N, "complex_step": COMPLEX_STEP, "results": results,
         "domain": "interior nodes 2:-2",
         "upstream_solver_modified": False,
         "diagnostic_feedback": False,
@@ -109,7 +109,7 @@ def test_joint_mass_U_geometry_compatibility():
     assert results[0]["mass_propagation_identity_rel_l2"] < 2.e-3
     assert results[1]["mass_propagation_identity_rel_l2"] < 5.e-5
     assert max(r["U_rewrite_rel_l2"] for r in results) < 2.e-5
-    assert max(r["G_squared_tangent_fd_best_rel_l2"] for r in results) < 2.e-5
+    assert max(r["G_squared_tangent_complex_step_rel_l2"] for r in results) < 2.e-10\n    assert max(r["G_squared_tangent_quotient_rel_l2"] for r in results) < 2.e-10
 
 
 
