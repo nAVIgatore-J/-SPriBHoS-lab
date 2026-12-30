@@ -102,3 +102,4 @@ def test_joint_mass_U_geometry_compatibility():
     assert max(r["mass_propagation_identity_rel_l2"] for r in results) < 2.e-5
     assert max(r["U_rewrite_rel_l2"] for r in results) < 2.e-5
     assert max(r["G_squared_tangent_fd_rel_l2"] for r in results) < 2.e-5
+
