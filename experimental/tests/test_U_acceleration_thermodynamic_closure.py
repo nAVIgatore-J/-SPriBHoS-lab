@@ -86,3 +86,4 @@ def test_U_acceleration_thermodynamic_closure():
     assert max(r["identity_relative_l2"] for r in results[1:]) < 2.0e-5
     assert max(r["defect_prediction_relative_l2"] for r in results) < 2.0e-5
     assert results[-1]["predicted_defect_l2"] > results[0]["predicted_defect_l2"]
+
