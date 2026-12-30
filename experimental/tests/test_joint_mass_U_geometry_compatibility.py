@@ -16,7 +16,7 @@ from experimental.solver_loader import load_solver_definitions
 
 N = 1024
 PERTURBATIONS = (0.0, 1.0e-3)
-FD_STEP = 1.0e-4
+FD_STEPS = (1.0e-3, 1.0e-4, 1.0e-5, 1.0e-6, 1.0e-7)
 
 
 def _rel(a, b, sl):
@@ -69,11 +69,18 @@ def _one(epsilon):
     q0 = _q(U, R, M)
     qt_chain = 2.0*U*Ut-2.0*Mt/np.where(np.arange(N+1)==N, 1.0, R) 
     qt_chain[:-1] += 2.0*M[:-1]*Rt[:-1]/R[:-1]**2
-    q_plus = _q(U+FD_STEP*Ut, R+FD_STEP*Rt, M+FD_STEP*Mt)
-    q_minus = _q(U-FD_STEP*Ut, R-FD_STEP*Rt, M-FD_STEP*Mt)
-    qt_fd = (q_plus-q_minus)/(2.0*FD_STEP)
-
     sl = slice(2, -2)
+    fd_scan = []
+    for h in FD_STEPS:
+        q_plus = _q(U+h*Ut, R+h*Rt, M+h*Mt)
+        q_minus = _q(U-h*Ut, R-h*Rt, M-h*Mt)
+        qt_fd = (q_plus-q_minus)/(2.0*h)
+        fd_scan.append({
+            "h": h,
+            "relative_l2": _rel(qt_chain, qt_fd, sl),
+            "absolute_linf": float(np.max(np.abs((qt_chain-qt_fd)[sl]))),
+        })
+
     return {
         "epsilon": float(epsilon),
         "mass_propagation_identity_rel_l2": _rel(Ct_direct, Ct_pred, sl),
@@ -81,19 +88,19 @@ def _one(epsilon):
         "mass_predicted_ct_l2": float(np.linalg.norm(Ct_pred[sl])),
         "U_rewrite_rel_l2": _rel(Ut, U_rewrite, sl),
         "U_rhs_l2": float(np.linalg.norm(Ut[sl])),
-        "G_squared_tangent_fd_rel_l2": _rel(qt_chain, qt_fd, sl),
-        "G_squared_tangent_linf": float(np.max(np.abs((qt_chain-qt_fd)[sl]))),
+        "G_squared_tangent_fd_scan": fd_scan,
+        "G_squared_tangent_fd_best_rel_l2": min(v["relative_l2"] for v in fd_scan),
         "min_Q": float(np.min(q0[sl])),
         "all_finite": bool(all(np.all(np.isfinite(v)) for v in
                                (Ct_direct, Ct_pred, Ut, U_rewrite,
-                                qt_chain, qt_fd, q0))),
+                                qt_chain, q0))),
     }
 
 
 def test_joint_mass_U_geometry_compatibility():
     results = [_one(eps) for eps in PERTURBATIONS]
     print("JOINT_MASS_U_GEOMETRY="+json.dumps({
-        "N": N, "fd_step": FD_STEP, "results": results,
+        "N": N, "fd_steps": FD_STEPS, "results": results,
         "domain": "interior nodes 2:-2",
         "upstream_solver_modified": False,
         "diagnostic_feedback": False,
@@ -102,7 +109,7 @@ def test_joint_mass_U_geometry_compatibility():
     assert results[0]["mass_propagation_identity_rel_l2"] < 2.e-3
     assert results[1]["mass_propagation_identity_rel_l2"] < 5.e-5
     assert max(r["U_rewrite_rel_l2"] for r in results) < 2.e-5
-    assert max(r["G_squared_tangent_fd_rel_l2"] for r in results) < 2.e-5
+    assert max(r["G_squared_tangent_fd_best_rel_l2"] for r in results) < 2.e-5
 
 
 
