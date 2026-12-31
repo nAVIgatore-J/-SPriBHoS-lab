@@ -140,7 +140,7 @@ def _evolve(n_cheb, steps):
         "x": x,
         "D": D,
         "fields": fields,
-        "inputs": {"rho": e, "U": U, "R": R},
+        "inputs": {"rho": e, "U": U, "R": R, "M": M},
         "rhs": rhs,
         "sensitivity_Ut_to_rho_prime": (
             -A*(ns.w/(1.0+ns.w))*G*G/(e*Rr)
@@ -178,6 +178,25 @@ def _cross_resolution(records, field_name, region):
         for i in range(1, len(records))
     ]
 
+
+
+def _shapley_factor_deltas(coarse_factors, fine_factors, evaluator):
+    """Exact symmetric factor attribution, averaged over all permutations."""
+    from itertools import permutations
+
+    names = tuple(coarse_factors)
+    contributions = {name: np.zeros_like(next(iter(fine_factors.values())))
+                     for name in names}
+    orders = list(permutations(names))
+    for order in orders:
+        state = {name: coarse_factors[name] for name in names}
+        previous = evaluator(state)
+        for name in order:
+            state[name] = fine_factors[name]
+            current = evaluator(state)
+            contributions[name] += (current-previous)/len(orders)
+            previous = current
+    return contributions
 
 def test_geometric_tangent_evolved_derivative_audit():
     mp.mp.dps = MP_DPS
@@ -318,7 +337,95 @@ def test_geometric_tangent_evolved_derivative_audit():
                     "predicted_delta_Qdot_l2": float(np.linalg.norm(delta_qdot[mask])),
                     "predicted_delta_Qdot_linf": float(np.max(np.abs(delta_qdot[mask]))),
                 }
+            # Full Shapley attribution of each Qdot term. Coarse factors
+            # are interpolated to the fine physical grid before comparison.
+            fine_order = np.argsort(fine["x"])
+            xfine_sorted = fine["x"][fine_order]
+            def _coarse_on_fine(values):
+                return np.interp(xfine_sorted, coarse["x"][coarse_order],
+                                 np.asarray(values)[coarse_order])
+            coarse_factors = {
+                "U": _coarse_on_fine(coarse["inputs"]["U"]),
+                "Ut": _coarse_on_fine(coarse["rhs"]["Ut"]),
+                "M": _coarse_on_fine(coarse["inputs"]["R"]*0.0 + 0.0
+                                     + coarse["inputs"]["R"]*0.0
+                                     + coarse["inputs"]["U"]*0.0
+                                     + coarse["inputs"]["rho"]*0.0
+                                     + coarse["rhs"]["Mt"]*0.0
+                                     + coarse["inputs"]["R"]*0.0
+                                     + coarse["inputs"]["U"]*0.0
+                                     + coarse["inputs"]["rho"]*0.0),
+                "Mt": _coarse_on_fine(coarse["rhs"]["Mt"]),
+                "R": _coarse_on_fine(coarse["inputs"]["R"]),
+                "Rt": _coarse_on_fine(coarse["rhs"]["Rt"]),
+            }
+            # The evolved mass is retained explicitly in the record below.
+            coarse_factors["M"] = _coarse_on_fine(coarse["inputs"]["M"])
+            fine_factors = {
+                "U": fine["inputs"]["U"][fine_order],
+                "Ut": fine["rhs"]["Ut"][fine_order],
+                "M": fine["inputs"]["M"][fine_order],
+                "Mt": fine["rhs"]["Mt"][fine_order],
+                "R": fine["inputs"]["R"][fine_order],
+                "Rt": fine["rhs"]["Rt"][fine_order],
+            }
+            term_specs = {
+                "T1_2U_Ut": (("U", "Ut"),
+                             lambda z: 2.0*z["U"]*z["Ut"]),
+                "T2_minus_2Mt_over_R": (("Mt", "R"),
+                             lambda z: -2.0*z["Mt"]/z["R"]),
+                "T3_2M_Rt_over_R2": (("M", "Rt", "R"),
+                             lambda z: 2.0*z["M"]*z["Rt"]/(z["R"]*z["R"])),
+            }
+            shapley_report = {}
+            for term_name, (factor_names, evaluator) in term_specs.items():
+                cf = {name: coarse_factors[name] for name in factor_names}
+                ff = {name: fine_factors[name] for name in factor_names}
+                attribution = _shapley_factor_deltas(cf, ff, evaluator)
+                total_delta = evaluator(ff)-evaluator(cf)
+                mask = interior_mask[fine_order]
+                contribution_rows = {}
+                for factor_name, contribution in attribution.items():
+                    c = contribution[mask]
+                    target = total_delta[mask]
+                    cnorm = float(np.linalg.norm(c))
+                    tnorm = float(np.linalg.norm(target))
+                    contribution_rows[factor_name] = {
+                        "l2": cnorm,
+                        "linf": float(np.max(np.abs(c))),
+                        "cosine_with_term_delta": float(
+                            np.dot(c, target)/max(cnorm*tnorm, 1.0e-300)),
+                        "projection_coefficient": float(
+                            np.dot(c, target)/max(np.dot(c, c), 1.0e-300)),
+                    }
+                reconstructed = sum(attribution.values())
+                shapley_report[term_name] = {
+                    "actual_term_delta_l2": float(np.linalg.norm(total_delta[mask])),
+                    "factor_attributions": contribution_rows,
+                    "reconstruction_residual_l2": float(
+                        np.linalg.norm((total_delta-reconstructed)[mask])),
+                }
+            qdot_delta_from_terms = sum(
+                (term_specs[name][1]({
+                    key: fine_factors[key] for key in term_specs[name][0]
+                }) - term_specs[name][1]({
+                    key: coarse_factors[key] for key in term_specs[name][0]
+                }))
+                for name in term_specs
+            )
+            shapley_report["sum_of_three_term_deltas_l2"] = float(
+                np.linalg.norm(qdot_delta_from_terms[interior_mask[fine_order]])
+            )
+            shapley_report["observed_qdot_delta_l2"] = float(
+                np.linalg.norm(actual_delta_qdot[fine_order][interior_mask[fine_order]])
+            )
+            shapley_report["method"] = (
+                "Exact Shapley factor attribution averaged over every factor "
+                "replacement permutation; coarse factors linearly interpolated "
+                "to fine physical nodes. Boundary 5% excluded."
+            )
             density_gradient_propagation.append({
+                "full_term_and_factor_shapley_attribution": shapley_report,
                 "from_N": coarse["N_cheb"],
                 "to_N": fine["N_cheb"],
                 "same_grid_qdot_attribution": actual_vs_predicted,
