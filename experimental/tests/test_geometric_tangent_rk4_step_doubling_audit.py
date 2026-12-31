@@ -107,6 +107,41 @@ def _comparison(coarse, fine, x, names):
     return out
 
 
+
+def _epsilon_scaling_audit():
+    ns = load_solver_definitions(n_cheb=1024, dt0=1.0e-4)
+    t0 = float(ns.t_initial)
+    samples = []
+    baseline_norm = None
+    for epsilon in (0.025, 0.05, 0.1):
+        ns.epsrr = epsilon
+        e, R, U, A, M, G = _initial_state(ns)
+        A_static, _ = ns.system_static(e, M, R, U, ns.energy_FRW(t0))
+        delta = np.asarray(A_static, dtype=float)-A
+        norm = float(np.linalg.norm(delta))
+        if epsilon == 0.1:
+            baseline_norm = norm
+        samples.append({
+            "epsilon": epsilon,
+            "A_mismatch_l2": norm,
+            "A_mismatch_linf": float(np.max(np.abs(delta))),
+        })
+    for sample in samples:
+        sample["ratio_to_epsilon_0p1"] = (
+            sample["A_mismatch_l2"]/baseline_norm
+            if baseline_norm else None
+        )
+        sample["epsilon4_prediction_ratio"] = (sample["epsilon"]/0.1)**4
+    return {
+        "samples": samples,
+        "interpretation": (
+            "A mismatch proportional to epsilon^4 supports the hypothesis "
+            "that the leading discrepancy is the quadratic term omitted by "
+            "the perturbative initial lapse A."
+        ),
+    }
+
+
 def test_geometric_tangent_rk4_step_doubling_audit():
     all_results = []
     names = (
@@ -220,6 +255,7 @@ def test_geometric_tangent_rk4_step_doubling_audit():
         "upstream_solver_modified": False,
         "source_sha256": load_solver_definitions(n_cheb=1024).__source_sha256__,
         "results": all_results,
+        "epsilon_scaling_audit": _epsilon_scaling_audit(),
     }
     print("GEOMETRIC_TANGENT_RK4_STEP_DOUBLING_AUDIT="+
           json.dumps(report, sort_keys=True))
