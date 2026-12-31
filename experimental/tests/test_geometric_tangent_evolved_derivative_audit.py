@@ -446,10 +446,13 @@ def test_geometric_tangent_evolved_derivative_audit():
                 for name in term_specs
             )
             shapley_report["sum_of_three_actual_term_deltas_l2"] = float(
-                np.linalg.norm(qdot_delta_from_terms[fine_order][interior_mask[fine_order]])
+                np.linalg.norm(qdot_delta_from_terms[interior_mask[fine_order]])
             )
             shapley_report["term_sum_vs_observed_qdot_residual_l2"] = float(
-                np.linalg.norm((qdot_delta_from_terms-actual_delta_qdot)[fine_order][interior_mask[fine_order]])
+                np.linalg.norm(
+                    (qdot_delta_from_terms-actual_delta_qdot[fine_order])
+                    [interior_mask[fine_order]]
+                )
             )
             shapley_report["observed_qdot_delta_l2"] = float(
                 np.linalg.norm(actual_delta_qdot[fine_order][interior_mask[fine_order]])
