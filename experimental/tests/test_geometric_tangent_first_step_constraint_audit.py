@@ -69,14 +69,12 @@ def _diagnostics(ns, state, t):
 
 def _one_step(ns, state, dt, A, G):
     e, R, U, _, M, _ = state
+    ep, up, rp = ns.compute_derivatives(e, U, R)
+    ep, rp, up = [np.asarray(v, dtype=float).copy() for v in (ep, rp, up)]
+    ep[0] = ep[-1] = 0.0
     U1, R1, M1, e1 = ns.system_RK(
         U.copy(), R.copy(), M.copy(), A.copy(), G.copy(), e.copy(),
-        *[np.asarray(v, dtype=float).copy() for v in (
-            ns.compute_derivatives(e, U, R)[0],
-            ns.compute_derivatives(e, U, R)[2],
-            ns.compute_derivatives(e, U, R)[1],
-        )],
-        dt, float(ns.t_initial)+dt
+        ep, rp, up, dt, float(ns.t_initial)+dt
     )
     U1, R1, M1, e1 = [np.asarray(v, dtype=float).copy()
                       for v in (U1, R1, M1, e1)]
