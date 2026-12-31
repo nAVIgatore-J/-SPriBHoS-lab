@@ -142,6 +142,9 @@ def _evolve(n_cheb, steps):
         "fields": fields,
         "inputs": {"rho": e, "U": U, "R": R},
         "rhs": rhs,
+        "sensitivity_Ut_to_rho_prime": (
+            -A*(ns.w/(1.0+ns.w))*G*G/(e*Rr)
+        ),
         "qdot": qdot,
         "qdot_l2": float(np.linalg.norm(qdot[valid])),
         "qdot_cancellation_condition": cancellation_condition,
@@ -223,6 +226,7 @@ def test_geometric_tangent_evolved_derivative_audit():
             for name in ("rho_prime", "U_prime", "R_prime")
         }
         qdot_comparisons = []
+        density_gradient_propagation = []
         lo = max(float(np.min(r["x"])) for r in records)
         hi = min(float(np.max(r["x"])) for r in records)
         lo += 0.05*(hi-lo)
@@ -243,8 +247,46 @@ def test_geometric_tangent_evolved_derivative_audit():
                     qdot_interp[i-1]-qdot_interp[i]
                 ))),
             })
+            coarse, fine = records[i-1], records[i]
+            order = np.argsort(coarse["x"])
+            rho_coarse_on_fine = np.interp(
+                fine["x"], coarse["x"][order],
+                coarse["fields"]["rho_prime"][order]
+            )
+            delta_rho = fine["fields"]["rho_prime"]-rho_coarse_on_fine
+            delta_Ut = fine["sensitivity_Ut_to_rho_prime"]*delta_rho
+            delta_qdot = 2.0*fine["inputs"]["U"]*delta_Ut
+            xfine = fine["x"]
+            qcoord = ((xfine-np.min(xfine)) /
+                      (np.max(xfine)-np.min(xfine)))
+            masks = {
+                "interior_5_to_95pct": (qcoord >= 0.05) & (qcoord <= 0.95),
+                "left_5pct": qcoord <= 0.05,
+                "right_5pct": qcoord >= 0.95,
+            }
+            regional = {}
+            for region_name, mask in masks.items():
+                regional[region_name] = {
+                    "points": int(np.count_nonzero(mask)),
+                    "delta_rho_prime_l2": float(np.linalg.norm(delta_rho[mask])),
+                    "predicted_delta_Ut_l2": float(np.linalg.norm(delta_Ut[mask])),
+                    "predicted_delta_Ut_linf": float(np.max(np.abs(delta_Ut[mask]))),
+                    "predicted_delta_Qdot_l2": float(np.linalg.norm(delta_qdot[mask])),
+                    "predicted_delta_Qdot_linf": float(np.max(np.abs(delta_qdot[mask]))),
+                }
+            density_gradient_propagation.append({
+                "from_N": coarse["N_cheb"],
+                "to_N": fine["N_cheb"],
+                "regions": regional,
+                "interpretation": (
+                    "First-order local sensitivity estimate from the observed "
+                    "cross-resolution rho-prime difference; not an error bound "
+                    "or independent truth estimate."
+                ),
+            })
         results[-1]["cross_resolution_convergence_for_step_group"] = convergence
         results[-1]["qdot_cross_resolution_interior_5_to_95pct"] = qdot_comparisons
+        results[-1]["density_gradient_error_propagation"] = density_gradient_propagation
         results[-1]["qdot_cancellation_conditions_by_resolution"] = [
             {"N_cheb": r["N_cheb"],
              "condition": r["qdot_cancellation_condition"],
