@@ -1,6 +1,6 @@
 """Controlled temporal-step convergence audit on the unchanged upstream solver.
 
-For each spatial resolution, integrate to the same target time with three
+For each spatial resolution, integrate to the same target time with four
 nominal dt0 values. The last step is clipped to hit the target time exactly.
 This is a convergence diagnostic, not an independent exact solution.
 """
@@ -49,8 +49,12 @@ def _evolve(n_cheb, dt_scale, target):
 
     t = float(ns.t_initial)
     n_steps = 0
+    last_dt = None
+    max_dt = 0.0
     while t < target:
         dt = min(dt0*np.sqrt(t), target-t)
+        last_dt = dt
+        max_dt = max(max_dt, dt)
         if not np.isfinite(dt) or dt <= 0.0:
             raise RuntimeError(f"Invalid timestep: {dt}")
         U, R, M, e, A, G, _ = ns.computation(
@@ -100,6 +104,8 @@ def _evolve(n_cheb, dt_scale, target):
         "dt_scale": dt_scale,
         "dt0": dt0,
         "steps": n_steps,
+        "last_dt": last_dt,
+        "max_dt": max_dt,
         "time": t,
         "target_time": target,
         "x": x,
@@ -126,6 +132,80 @@ def _comparison(coarse, fine, names):
             "region": "physical-coordinate 5--95% interior",
         }
         for name in names
+    }
+
+
+
+def _stage_time_audit():
+    """Instrument one upstream RK4 step without editing upstream source."""
+    ns = load_solver_definitions(n_cheb=1024, dt0=BASE_DT0)
+    kb = ns.curvature_profile(ns.x, ns.rmww)
+    kbd = ns.derivative_curvature_profile(ns.x, ns.rmww)
+    amp = ns.A_versus_threshold(ns.x, ns.w, 2.0/3.0, ns.rmww)
+    de, du, da, dm, dr = ns.initial_perturbation_magnitudes(
+        amp*kb, amp*kbd, ns.rmww
+    )
+    e, R, U, A, M, G = ns.initial_conditions(
+        ns.epsrr, de, dr, du, da, dm
+    )
+    e, R, U, A, M, G = [
+        np.asarray(v, dtype=float).copy() for v in (e, R, U, A, M, G)
+    ]
+    dt = BASE_DT0*np.sqrt(float(ns.t_initial))
+    end_time = float(ns.t_initial)+dt
+    midpoint = end_time-0.5*dt
+    g = ns.computation.__globals__
+    original_energy = g["energy_FRW"]
+    original_rhs = g["system_dynamic_RK"]
+    events = []
+
+    def energy_probe(t_value):
+        events.append({"kind": "energy_FRW", "time": float(t_value)})
+        return original_energy(t_value)
+
+    def rhs_probe(*args, **kwargs):
+        events.append({"kind": "system_dynamic_RK"})
+        return original_rhs(*args, **kwargs)
+
+    try:
+        g["energy_FRW"] = energy_probe
+        g["system_dynamic_RK"] = rhs_probe
+        ns.computation(dt, end_time, R, M, e, U, A, G)
+    finally:
+        g["energy_FRW"] = original_energy
+        g["system_dynamic_RK"] = original_rhs
+
+    expected = [
+        ("energy_FRW", end_time),
+        ("system_dynamic_RK", None),
+        ("energy_FRW", midpoint),
+        ("system_dynamic_RK", None),
+        ("energy_FRW", midpoint),
+        ("system_dynamic_RK", None),
+        ("energy_FRW", end_time),
+        ("system_dynamic_RK", None),
+    ]
+    checks = []
+    for event, (kind, expected_time) in zip(events, expected):
+        ok = event["kind"] == kind
+        if expected_time is not None:
+            ok = ok and abs(event["time"]-expected_time) <= 5e-14
+        checks.append(bool(ok))
+    return {
+        "events": events,
+        "expected_sequence": [
+            {"kind": kind, **({"time": time} if time is not None else {})}
+            for kind, time in expected
+        ],
+        "sequence_matches_expected": len(events) == len(expected) and all(checks),
+        "rhs_evaluations": sum(e["kind"] == "system_dynamic_RK" for e in events),
+        "energy_frw_calls": sum(e["kind"] == "energy_FRW" for e in events),
+        "stage_abscissae": [0.0, 0.5, 0.5, 1.0],
+        "note": (
+            "The computation argument t is the step endpoint. The upstream "
+            "expressions t-dt/2 and t therefore correspond to the midpoint "
+            "and endpoint relative to the step start."
+        ),
     }
 
 
@@ -160,12 +240,40 @@ def test_geometric_tangent_temporal_convergence_audit():
                 "dt_scale": r["dt_scale"],
                 "dt0": r["dt0"],
                 "steps": r["steps"],
+                "last_dt": r["last_dt"],
+                "max_dt": r["max_dt"],
                 "time": r["time"],
                 "finite": r["finite"],
                 "source_sha256": r["source_sha256"],
             } for r in runs],
             "temporal_refinement_comparisons": pairs,
         })
+
+
+    # Estimate observed temporal order from successive differences. This is
+    # diagnostic only; values near the roundoff floor are not RK order data.
+    order_estimates = []
+    for result in results:
+        for i in range(len(result["temporal_refinement_comparisons"])-1):
+            first = result["temporal_refinement_comparisons"][i]
+            second = result["temporal_refinement_comparisons"][i+1]
+            estimates = {}
+            for name, first_data in first["field_differences"].items():
+                a = first_data["relative_l2"]
+                b = second["field_differences"][name]["relative_l2"]
+                estimates[name] = (
+                    float(np.log2(a/b)) if a > 0.0 and b > 0.0 else None
+                )
+            order_estimates.append({
+                "N_cheb": result["N_cheb"],
+                "coarse_dt_scale": first["coarse_dt_scale"],
+                "fine_dt_scale": second["fine_dt_scale"],
+                "observed_order_estimates": estimates,
+                "interpretation_warning": (
+                    "Not an order certification; adjacent differences may be "
+                    "dominated by roundoff or spatial derivative sensitivity."
+                ),
+            })
 
     report = {
         "experiment": "controlled temporal-step convergence audit",
@@ -184,6 +292,8 @@ def test_geometric_tangent_temporal_convergence_audit():
         "threshold_policy": "no compatibility threshold is used as a pass criterion",
         "upstream_solver_modified": False,
         "results": results,
+        "observed_order_estimates": order_estimates,
+        "stage_time_audit": _stage_time_audit(),
     }
     print("GEOMETRIC_TANGENT_TEMPORAL_CONVERGENCE_AUDIT="+
           json.dumps(report, sort_keys=True))
