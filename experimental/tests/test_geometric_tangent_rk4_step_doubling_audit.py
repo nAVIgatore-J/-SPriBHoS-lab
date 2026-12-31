@@ -135,9 +135,7 @@ def test_geometric_tangent_rk4_step_doubling_audit():
         initial_mismatch = {
             "w": float(ns.w),
             "epsrr": float(ns.epsrr),
-            "e_FRW_initial_over_e_bI": float(
-                ns.energy_FRW(float(ns.t_initial))/ns.e_bI
-            ),
+            "e_FRW_initial_over_e_bI": float(np.asarray(ns.energy_FRW(float(ns.t_initial))/ns.e_bI).flat[0]),
             "A_relative_l2": float(np.linalg.norm(A0-A_static)/
                                    max(np.linalg.norm(A0), np.linalg.norm(A_static), 1e-300)),
             "A_linf_abs": float(np.max(np.abs(A0-A_static))),
