@@ -102,6 +102,10 @@ def _diagnose(n):
         })
 
     scale = max(_norm(residual_product,core),1e-300)
+    gradient_norm = _norm(term_gradient,core)
+    amplitude_norm = _norm(term_amplitude,core)
+    term_dot = float(np.dot(term_gradient[core], term_amplitude[core]))
+    term_cosine = term_dot/max(gradient_norm*amplitude_norm,1e-300)
     return {
         "N":n,
         "epsilon":eps,
@@ -112,7 +116,12 @@ def _diagnose(n):
         "decomposition_closure_relative":_norm(residual_product-residual_sum,core)/scale,
         "product_rule_defect_relative_to_residual":_norm(product_rule_defect,core)/scale,
         "gradient_term_fraction_of_residual_norm":_norm(term_gradient,core)/scale,
-        "amplitude_term_fraction_of_residual_norm":_norm(term_amplitude,core)/scale,
+        "amplitude_term_fraction_of_residual_norm":amplitude_norm/scale,
+        "gradient_amplitude_cosine":term_cosine,
+        "sum_to_larger_term_norm_ratio":_norm(residual_sum,core)/
+            max(gradient_norm,amplitude_norm,1e-300),
+        "amplitude_to_gradient_norm_ratio":amplitude_norm/
+            max(gradient_norm,1e-300),
         "bins":rows,
         "local_reconstruction":local,
     }
@@ -127,7 +136,10 @@ def test_initial_mass_constraint_decomposition():
         "upstream_solver_modified":False,
     },sort_keys=True))
     assert all(np.isfinite(r["global_relative_l2_product"]) and
-               r["decomposition_closure_relative"] < 1e-10
+               r["decomposition_closure_relative"] < 1e-8
                for r in results)
 
 # Trigger dedicated initial-data decomposition workflow.
+
+# Floating-point closure tolerance is 1e-8 relative to the small residual;
+# the two decomposed terms are much larger and nearly cancel.
