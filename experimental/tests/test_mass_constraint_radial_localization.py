@@ -96,3 +96,5 @@ def test_mass_constraint_radial_localization_t0_to_102():
         "interpretation_note":"local polynomial derivative diagnostic; not an exact solution error"
     },sort_keys=True))
     assert len(results)==3
+
+# Trigger dedicated radial-localization workflow.
