@@ -1,0 +1,131 @@
+"""Decompose the initial Misner--Sharp residual into initial-data terms.
+
+No upstream changes. Uses the exact algebraic form of M in initial_conditions
+and the same discrete derivative matrix to separate profile-gradient,
+amplitude-mismatch, and spectral product-rule contributions.
+"""
+import json
+import numpy as np
+from experimental.solver_loader import load_solver_definitions
+
+N_VALUES = (1024, 2048, 4096)
+DT0 = 6.25e-5
+BINS = ((0., 1.), (1., 5.), (5., 10.), (10., 20.),
+        (20., 50.), (50., 100.), (100., 180.))
+
+
+def _norm(a, mask):
+    return float(np.linalg.norm(np.asarray(a)[mask]))
+
+
+def _local_derivative(x, y, window):
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    out = np.empty_like(y)
+    half = window // 2
+    for i in range(len(x)):
+        lo = max(0, min(i-half, len(x)-window))
+        xx, yy = x[lo:lo+window], y[lo:lo+window]
+        scale = max(float(np.max(np.abs(xx-x[i]))), 1e-30)
+        coeff = np.polynomial.polynomial.polyfit(
+            (xx-x[i])/scale, yy, min(8, window-1))
+        out[i] = coeff[1]/scale
+    return out
+
+
+def _diagnose(n):
+    ns = load_solver_definitions(n_cheb=n, dt0=DT0)
+    x = np.asarray(ns.x, float)
+    kb = ns.curvature_profile(ns.x, ns.rmww)
+    kbd = ns.derivative_curvature_profile(ns.x, ns.rmww)
+    amp = ns.A_versus_threshold(ns.x, ns.w, 2./3., ns.rmww)
+    de, du, da, dm, dr = ns.initial_perturbation_magnitudes(
+        amp*kb, amp*kbd, ns.rmww)
+    e, R, U, A, M, G = ns.initial_conditions(
+        ns.epsrr, de, dr, du, da, dm)
+    arrays = [np.asarray(v, float) for v in (e, R, M, de, dm)]
+    e, R, M, de, dm = arrays
+    D = np.asarray(ns.D, float)
+    Rp = D @ R
+    dmp = D @ dm
+    Mp_direct = D @ M
+    eb, eps = float(ns.e_bI), float(ns.epsrr)
+
+    # Exact product-rule derivative of the algebraic M initialization:
+    # M=(4*pi/3)*eb*(1+dm*eps^2)*R^3.
+    Mp_product = (4.*np.pi/3.)*eb*(
+        (eps**2)*dmp*R**3 + (1.+dm*eps**2)*3.*R**2*Rp)
+    rhs = 4.*np.pi*e*R**2*Rp
+    residual_direct = Mp_direct-rhs
+    residual_product = Mp_product-rhs
+
+    # Algebraic decomposition of residual_product:
+    # gradient of dm, plus mismatch between dm and de.
+    term_gradient = (4.*np.pi/3.)*eb*(eps**2)*dmp*R**3
+    term_amplitude = 4.*np.pi*eb*(eps**2)*(dm-de)*R**2*Rp
+    residual_sum = term_gradient+term_amplitude
+    product_rule_defect = Mp_direct-Mp_product
+
+    core = np.zeros(len(x), bool)
+    core[2:-2] = True
+    rows = []
+    for lo, hi in BINS:
+        mask = core & (x >= lo) & (x < hi)
+        if not np.any(mask):
+            continue
+        denom = max(_norm(Mp_direct,mask)+_norm(rhs,mask),1e-300)
+        rows.append({
+            "r_range":[lo,hi],
+            "direct_residual_relative_l2":_norm(residual_direct,mask)/denom,
+            "product_residual_relative_l2":_norm(residual_product,mask)/denom,
+            "gradient_term_relative_l2":_norm(term_gradient,mask)/denom,
+            "amplitude_term_relative_l2":_norm(term_amplitude,mask)/denom,
+            "product_rule_defect_relative_l2":_norm(product_rule_defect,mask)/denom,
+        })
+
+    local = []
+    for window in (9,13,17):
+        Mp_local = _local_derivative(x,M,window)
+        Rp_local = _local_derivative(x,R,window)
+        rhs_local = 4.*np.pi*e*R**2*Rp_local
+        residual_local = Mp_local-rhs_local
+        local.append({
+            "window":window,
+            "global_relative_l2":_norm(residual_local,core)/
+                max(_norm(Mp_local,core)+_norm(rhs_local,core),1e-300),
+            "bins":[
+                {"r_range":[lo,hi],
+                 "relative_l2":_norm(residual_local,core&(x>=lo)&(x<hi))/
+                    max(_norm(Mp_local,core&(x>=lo)&(x<hi))+
+                        _norm(rhs_local,core&(x>=lo)&(x<hi)),1e-300)}
+                for lo,hi in BINS if np.any(core&(x>=lo)&(x<hi))
+            ],
+        })
+
+    scale = max(_norm(residual_product,core),1e-300)
+    return {
+        "N":n,
+        "epsilon":eps,
+        "global_relative_l2_direct":_norm(residual_direct,core)/
+            max(_norm(Mp_direct,core)+_norm(rhs,core),1e-300),
+        "global_relative_l2_product":_norm(residual_product,core)/
+            max(_norm(Mp_product,core)+_norm(rhs,core),1e-300),
+        "decomposition_closure_relative":_norm(residual_product-residual_sum,core)/scale,
+        "product_rule_defect_relative_to_residual":_norm(product_rule_defect,core)/scale,
+        "gradient_term_fraction_of_residual_norm":_norm(term_gradient,core)/scale,
+        "amplitude_term_fraction_of_residual_norm":_norm(term_amplitude,core)/scale,
+        "bins":rows,
+        "local_reconstruction":local,
+    }
+
+
+def test_initial_mass_constraint_decomposition():
+    results=[_diagnose(n) for n in N_VALUES]
+    print("INITIAL_MASS_CONSTRAINT_DECOMPOSITION="+json.dumps({
+        "results":results,
+        "identity":"M'=(4*pi/3)*e_b*((1+dm*eps^2)*3*R^2*R' + eps^2*dm'*R^3)",
+        "residual_decomposition":"M'_product-4*pi*e*R^2*R' = (4*pi/3)*e_b*eps^2*dm'*R^3 + 4*pi*e_b*eps^2*(dm-de)*R^2*R'",
+        "upstream_solver_modified":False,
+    },sort_keys=True))
+    assert all(np.isfinite(r["global_relative_l2_product"]) and
+               r["decomposition_closure_relative"] < 1e-10
+               for r in results)
