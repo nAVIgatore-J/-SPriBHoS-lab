@@ -256,9 +256,51 @@ def test_geometric_tangent_evolved_derivative_audit():
             delta_rho = fine["fields"]["rho_prime"]-rho_coarse_on_fine
             delta_Ut = fine["sensitivity_Ut_to_rho_prime"]*delta_rho
             delta_qdot = 2.0*fine["inputs"]["U"]*delta_Ut
+            # Compare the first-order rho-prime contribution with the actual
+            # cross-resolution Qdot difference on the same fine-grid nodes.
+            # This is a decomposition diagnostic, not an independent truth test.
+            qdot_coarse_on_fine = np.interp(
+                fine["x"], coarse["x"], coarse["qdot"]
+            )
+            actual_delta_qdot = fine["qdot"]-qdot_coarse_on_fine
             xfine = fine["x"]
             qcoord = ((xfine-np.min(xfine)) /
                       (np.max(xfine)-np.min(xfine)))
+            interior_mask = (qcoord >= 0.05) & (qcoord <= 0.95)
+            actual = actual_delta_qdot[interior_mask]
+            predicted = delta_qdot[interior_mask]
+            actual_norm = float(np.linalg.norm(actual))
+            predicted_norm = float(np.linalg.norm(predicted))
+            predicted_projection = float(
+                np.dot(actual, predicted) /
+                max(np.dot(predicted, predicted), 1.0e-300)
+            )
+            cosine_similarity = float(
+                np.dot(actual, predicted) /
+                max(actual_norm*predicted_norm, 1.0e-300)
+            )
+            residual = actual-predicted
+            actual_vs_predicted = {
+                "actual_delta_qdot_l2": actual_norm,
+                "predicted_rho_prime_delta_qdot_l2": predicted_norm,
+                "predicted_to_actual_norm_ratio": (
+                    predicted_norm/max(actual_norm, 1.0e-300)
+                ),
+                "cosine_similarity": cosine_similarity,
+                "least_squares_projection_coefficient": predicted_projection,
+                "residual_after_subtracting_prediction_l2": float(
+                    np.linalg.norm(residual)
+                ),
+                "residual_relative_to_actual_l2": float(
+                    np.linalg.norm(residual)/max(actual_norm, 1.0e-300)
+                ),
+                "interpretation": (
+                    "Same-grid comparison of the observed cross-resolution "
+                    "Qdot difference with the first-order contribution from "
+                    "rho-prime alone; remaining difference includes all other "
+                    "state, RHS, interpolation, and nonlinear contributions."
+                ),
+            }
             masks = {
                 "interior_5_to_95pct": (qcoord >= 0.05) & (qcoord <= 0.95),
                 "left_5pct": qcoord <= 0.05,
@@ -277,6 +319,7 @@ def test_geometric_tangent_evolved_derivative_audit():
             density_gradient_propagation.append({
                 "from_N": coarse["N_cheb"],
                 "to_N": fine["N_cheb"],
+                "same_grid_qdot_attribution": actual_vs_predicted,
                 "regions": regional,
                 "interpretation": (
                     "First-order local sensitivity estimate from the observed "
