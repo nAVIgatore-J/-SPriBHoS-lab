@@ -122,6 +122,7 @@ def _evolve(n_cheb, steps):
         "x": x,
         "D": D,
         "fields": fields,
+        "inputs": {"rho": e, "U": U, "R": R},
         "rhs": rhs,
         "source_sha256": ns.__source_sha256__,
     }
@@ -166,22 +167,23 @@ def test_geometric_tangent_evolved_derivative_audit():
             mp_checks = {}
             for name, values in record["fields"].items():
                 field_report[name] = _relative_derivative_regions(x, values)
-                err, rows = _mp_matvec_sample(D, {
-                    "rho_prime": record["fields"]["rho_prime"],
-                    "U_prime": record["fields"]["U_prime"],
-                    "R_prime": record["fields"]["R_prime"],
-                }[name]) if False else (None, None)
-                # Reconstruct the derivative's input field to audit D @ f
-                # against a high-precision sum using the same binary64 D.
-                # This checks arithmetic only, not spectral truncation error.
-                # The input fields are recovered below from the solver state
-                # in the record's derivative audit payload.
+                input_name = {
+                    "rho_prime": "rho",
+                    "U_prime": "U",
+                    "R_prime": "R",
+                }[name]
+                err, rows = _mp_matvec_sample(D, record["inputs"][input_name])
+                mp_checks[name] = {
+                    "float64_matvec_vs_mp_same_D_and_state_relative_l2": err,
+                    "sample_rows": rows,
+                }
             results.append({
                 "N_cheb": record["N_cheb"],
                 "steps": steps,
                 "time": record["time"],
                 "source_sha256": record["source_sha256"],
                 "derivative_region_norms": field_report,
+                "matvec_arithmetic_checks": mp_checks,
                 "rhs_finite": {
                     name: bool(np.all(np.isfinite(values)))
                     for name, values in record["rhs"].items()
