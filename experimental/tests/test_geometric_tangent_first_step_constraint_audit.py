@@ -49,7 +49,8 @@ def _rhs(ns, state, A, G):
 def _diagnostics(ns, state, t):
     e, R, U, A, M, G = state
     Dm = np.asarray(ns.D @ M, dtype=float)
-    residual = Dm - 4.0*np.pi*e*R**2
+    Dr = np.asarray(ns.D @ R, dtype=float)
+    residual = Dm - 4.0*np.pi*e*R**2*Dr
     valid = _interior_mask(np.asarray(ns.x))
     # Avoid interpreting the coordinate centre and imposed outer boundary.
     compact = np.asarray(ns.compact_function(M, R, ns.energy_FRW(t)), dtype=float)
@@ -58,7 +59,7 @@ def _diagnostics(ns, state, t):
         "misner_sharp_residual_relative_l2": float(
             np.linalg.norm(residual[valid]) /
             max(np.linalg.norm(Dm[valid]),
-                np.linalg.norm((4.0*np.pi*e*R**2)[valid]), 1e-300)
+                np.linalg.norm((4.0*np.pi*e*R**2*Dr)[valid]), 1e-300)
         ),
         "misner_sharp_residual_linf": float(np.max(np.abs(residual[valid]))),
         "compaction_l2": float(np.linalg.norm(compact[valid])),
@@ -169,7 +170,7 @@ def test_geometric_tangent_first_step_constraint_audit():
     report = {
         "experiment": "initial lapse mismatch: first RHS and one-step propagation",
         "intervals": INTERVALS,
-        "constraint": "D_r M - 4*pi*rho*R^2 (G=1 convention used by upstream)",
+        "constraint": "D_x M - 4*pi*rho*R^2*D_x R (G=1 convention used by upstream)",
         "region": "physical-coordinate 5--95% interior",
         "upstream_solver_modified": False,
         "source_sha256": load_solver_definitions(n_cheb=1024).__source_sha256__,
