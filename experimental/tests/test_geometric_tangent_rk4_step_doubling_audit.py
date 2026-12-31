@@ -200,8 +200,7 @@ def test_geometric_tangent_rk4_step_doubling_audit():
             "differences are above roundoff."
         ),
         "upstream_solver_modified": False,
-        "source_sha256": all_results[0]["runs"] and
-            load_solver_definitions(n_cheb=1024).__source_sha256__,
+        "source_sha256": load_solver_definitions(n_cheb=1024).__source_sha256__,
         "results": all_results,
     }
     print("GEOMETRIC_TANGENT_RK4_STEP_DOUBLING_AUDIT="+
