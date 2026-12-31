@@ -102,7 +102,8 @@ def _evolve(n_cheb, dt_scale, target):
         "steps": n_steps,
         "time": t,
         "target_time": target,
-        "x": x,\n        "fields": fields,
+        "x": x,
+        "fields": fields,
         "finite": finite,
         "source_sha256": ns.__source_sha256__,
     }
