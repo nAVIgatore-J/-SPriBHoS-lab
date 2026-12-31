@@ -10,7 +10,7 @@ import numpy as np
 from experimental.solver_loader import load_solver_definitions
 
 RESOLUTIONS = (1024, 2048, 4096)
-DT_SCALES = (1.0, 0.5, 0.25)
+DT_SCALES = (1.0, 0.5, 0.25, 0.125)
 BASE_STEPS = 10
 BASE_DT0 = 1.0e-4
 
@@ -123,7 +123,7 @@ def _comparison(coarse, fine, names):
                 coarse["fields"][name][mask]-
                 fine["fields"][name][mask]
             ))),
-            "region": "index-based 5--95% interior",
+            "region": "physical-coordinate 5--95% interior",
         }
         for name in names
     }
