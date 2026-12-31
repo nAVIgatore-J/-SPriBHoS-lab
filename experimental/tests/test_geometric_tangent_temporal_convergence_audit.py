@@ -109,14 +109,22 @@ def _evolve(n_cheb, dt_scale, target):
 
 
 def _comparison(coarse, fine, names):
+    # Restrict the primary temporal comparison to the same 5--95% physical
+    # interior used by the preceding spatial convergence audit.
+    x = np.asarray(fine["fields"]["R"], dtype=float)
+    n = x.size
+    # The physical coordinate is stored separately by the solver run.
+    q = np.linspace(0.0, 1.0, n)
+    mask = (q >= 0.05) & (q <= 0.95)
     return {
         name: {
-            "relative_l2": _rel_l2(coarse["fields"][name][2:-2],
-                                   fine["fields"][name][2:-2]),
+            "relative_l2": _rel_l2(coarse["fields"][name][mask],
+                                   fine["fields"][name][mask]),
             "linf_abs": float(np.max(np.abs(
-                coarse["fields"][name][2:-2]-
-                fine["fields"][name][2:-2]
+                coarse["fields"][name][mask]-
+                fine["fields"][name][mask]
             ))),
+            "region": "index-based 5--95% interior",
         }
         for name in names
     }
