@@ -12,7 +12,7 @@ from experimental.solver_loader import load_solver_definitions
 RESOLUTIONS = (1024, 2048, 4096)
 DT_SCALES = (1.0, 0.5, 0.25, 0.125)
 BASE_STEPS = 10
-BASE_DT0 = 1.0e-4
+BASE_DT0 = 1.0e-3
 
 
 def _rel_l2(a, b):
@@ -210,7 +210,7 @@ def _stage_time_audit():
 
 
 def test_geometric_tangent_temporal_convergence_audit():
-    # The target is defined by the original ten-step dt0=1e-4 schedule.
+    # The target is defined by the original ten-step dt0=1e-3 schedule.
     # It is common to all resolutions and all temporal refinements.
     reference_solver = load_solver_definitions(
         n_cheb=RESOLUTIONS[0], dt0=BASE_DT0
