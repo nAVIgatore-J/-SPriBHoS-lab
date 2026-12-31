@@ -28,9 +28,12 @@ def _initial_state(ns):
     return tuple(np.asarray(v, dtype=float).copy() for v in state)
 
 
-def _run(ns, interval, n_steps):
+def _run(ns, interval, n_steps, reproject_initial_static=False):
     e, R, U, A, M, G = _initial_state(ns)
     t0 = float(ns.t_initial)
+    if reproject_initial_static:
+        A, G = ns.system_static(e, M, R, U, ns.energy_FRW(t0))
+        A, G = np.asarray(A, dtype=float).copy(), np.asarray(G, dtype=float).copy()
     dt = interval/n_steps
     t = t0
     for _ in range(n_steps):
@@ -113,46 +116,71 @@ def test_geometric_tangent_rk4_step_doubling_audit():
 
     for n_cheb, interval in RESOLUTION_INTERVALS.items():
         ns = load_solver_definitions(n_cheb=n_cheb, dt0=1.0e-4)
-        runs = [_run(ns, interval, count) for count in SUBSTEP_COUNTS]
-        comparisons = []
-        for i in range(len(runs)-1):
-            values = _comparison(runs[i], runs[i+1], np.asarray(ns.x), names)
-            order = {}
-            for name in names:
-                a = values[name]["relative_l2"]
-                # The next pair is the next two entries in the sequence.
-                if i+1 < len(runs)-1:
-                    next_values = _comparison(
-                        runs[i+1], runs[i+2], np.asarray(ns.x), names
-                    )
-                    b = next_values[name]["relative_l2"]
-                else:
-                    b = None
-                order[name] = (
-                    float(np.log2(a/b))
-                    if a is not None and b is not None and a > 0.0 and b > 0.0
-                    else None
+        e0, R0, U0, A0, M0, G0 = _initial_state(ns)
+        A_static, G_static = ns.system_static(
+            e0, M0, R0, U0, ns.energy_FRW(float(ns.t_initial))
+        )
+        A_static = np.asarray(A_static, dtype=float)
+        G_static = np.asarray(G_static, dtype=float)
+        initial_mismatch = {
+            "A_relative_l2": float(np.linalg.norm(A0-A_static)/
+                                   max(np.linalg.norm(A0), np.linalg.norm(A_static), 1e-300)),
+            "A_linf_abs": float(np.max(np.abs(A0-A_static))),
+            "G_relative_l2": float(np.linalg.norm(G0-G_static)/
+                                   max(np.linalg.norm(G0), np.linalg.norm(G_static), 1e-300)),
+            "G_linf_abs": float(np.max(np.abs(G0-G_static))),
+        }
+
+        mode_results = []
+        for mode_name, reproject in (
+            ("upstream_initial_A_G", False),
+            ("algebraically_reprojected_initial_A_G", True),
+        ):
+            runs = [
+                _run(ns, interval, count, reproject_initial_static=reproject)
+                for count in SUBSTEP_COUNTS
+            ]
+            comparisons = []
+            for i in range(len(runs)-1):
+                values = _comparison(runs[i], runs[i+1], np.asarray(ns.x), names)
+                order = {}
+                next_values = (
+                    _comparison(runs[i+1], runs[i+2], np.asarray(ns.x), names)
+                    if i+1 < len(runs)-1 else None
                 )
-            comparisons.append({
-                "coarse_steps": runs[i]["n_steps"],
-                "fine_steps": runs[i+1]["n_steps"],
-                "coarse_dt": runs[i]["dt"],
-                "fine_dt": runs[i+1]["dt"],
-                "field_differences": values,
-                "observed_order_from_next_pair": order,
+                for name in names:
+                    a = values[name]["relative_l2"]
+                    b = next_values[name]["relative_l2"] if next_values else None
+                    order[name] = (
+                        float(np.log2(a/b))
+                        if a is not None and b is not None and a > 0.0 and b > 0.0
+                        else None
+                    )
+                comparisons.append({
+                    "coarse_steps": runs[i]["n_steps"],
+                    "fine_steps": runs[i+1]["n_steps"],
+                    "coarse_dt": runs[i]["dt"],
+                    "fine_dt": runs[i+1]["dt"],
+                    "field_differences": values,
+                    "observed_order_from_next_pair": order,
+                })
+            mode_results.append({
+                "mode": mode_name,
+                "runs": [{
+                    "n_steps": r["n_steps"],
+                    "dt": r["dt"],
+                    "time": r["time"],
+                    "finite": r["finite"],
+                } for r in runs],
+                "comparisons": comparisons,
             })
 
         all_results.append({
             "N_cheb": n_cheb,
             "fixed_interval": interval,
             "target_time": float(ns.t_initial)+interval,
-            "runs": [{
-                "n_steps": r["n_steps"],
-                "dt": r["dt"],
-                "time": r["time"],
-                "finite": r["finite"],
-            } for r in runs],
-            "comparisons": comparisons,
+            "initial_A_G_consistency_mismatch": initial_mismatch,
+            "modes": mode_results,
         })
 
     report = {
@@ -161,9 +189,9 @@ def test_geometric_tangent_rk4_step_doubling_audit():
         "resolution_intervals": RESOLUTION_INTERVALS,
         "region": "physical-coordinate 5--95% interior",
         "method": (
-            "For each resolution, integrate from the identical initial state "
-            "to one identical endpoint using equal fixed steps. Compare "
-            "solutions with n, 2n, 4n, 8n and 16n steps."
+            "For each resolution, integrate to one identical endpoint using "
+            "equal fixed steps, once with upstream initial A,G and once after "
+            "reprojecting only A,G onto system_static at the initial time."
         ),
         "order_policy": (
             "Observed order is inferred from ratios of successive global "
@@ -179,7 +207,8 @@ def test_geometric_tangent_rk4_step_doubling_audit():
     print("GEOMETRIC_TANGENT_RK4_STEP_DOUBLING_AUDIT="+
           json.dumps(report, sort_keys=True))
     assert all(
-        all(all(run["finite"].values()) for run in result["runs"])
+        all(all(run["finite"].values())
+            for mode in result["modes"] for run in mode["runs"])
         for result in all_results
     )
 
