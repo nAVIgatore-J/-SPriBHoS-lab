@@ -146,6 +146,9 @@ def _evolve(n_cheb, steps):
             -A*(ns.w/(1.0+ns.w))*G*G/(e*Rr)
         ),
         "qdot": qdot,
+        "term_u": term_u,
+        "term_m": term_m,
+        "term_r": term_r,
         "qdot_l2": float(np.linalg.norm(qdot[valid])),
         "qdot_cancellation_condition": cancellation_condition,
         "source_sha256": ns.__source_sha256__,
