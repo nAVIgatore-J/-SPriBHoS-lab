@@ -1,4 +1,4 @@
-"""First-step propagation and Misner--Sharp residual audit.
+"""First-step propagation and Misner--Sharp residual audit (diagnostic revision 2).
 
 The upstream solver is loaded unchanged. The only intervention is a diagnostic
 replacement of the initial lapse A by system_static(A) before one RK4 step.
