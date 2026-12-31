@@ -259,8 +259,10 @@ def test_geometric_tangent_evolved_derivative_audit():
             # Compare the first-order rho-prime contribution with the actual
             # cross-resolution Qdot difference on the same fine-grid nodes.
             # This is a decomposition diagnostic, not an independent truth test.
+            coarse_order = np.argsort(coarse["x"])
             qdot_coarse_on_fine = np.interp(
-                fine["x"], coarse["x"], coarse["qdot"]
+                fine["x"], coarse["x"][coarse_order],
+                coarse["qdot"][coarse_order]
             )
             actual_delta_qdot = fine["qdot"]-qdot_coarse_on_fine
             xfine = fine["x"]
