@@ -129,3 +129,5 @@ def test_initial_mass_constraint_decomposition():
     assert all(np.isfinite(r["global_relative_l2_product"]) and
                r["decomposition_closure_relative"] < 1e-10
                for r in results)
+
+# Trigger dedicated initial-data decomposition workflow.
