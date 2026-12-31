@@ -109,12 +109,30 @@ def _evolve(n_cheb, steps):
         "U_prime": Ur,
         "R_prime": Rr,
     }
+    Ut = np.asarray(Ut, dtype=float)
+    Rt = np.asarray(Rt, dtype=float)
+    Mt = np.asarray(Mt, dtype=float)
+    term_u = 2.0*U*Ut
+    term_m = np.zeros_like(R)
+    term_r = np.zeros_like(R)
+    valid = slice(2, -2)
+    term_m[valid] = -2.0*Mt[valid]/R[valid]
+    term_r[valid] = 2.0*M[valid]*Rt[valid]/(R[valid]*R[valid])
+    qdot = term_u + term_m + term_r
+    qdot[0:2] = 0.0
+    qdot[-2:] = 0.0
     rhs = {
-        "Ut": np.asarray(Ut, dtype=float),
-        "Rt": np.asarray(Rt, dtype=float),
-        "Mt": np.asarray(Mt, dtype=float),
+        "Ut": Ut,
+        "Rt": Rt,
+        "Mt": Mt,
         "et": np.asarray(et, dtype=float),
     }
+    cancellation_condition = float(
+        (np.linalg.norm(term_u[valid]) +
+         np.linalg.norm(term_m[valid]) +
+         np.linalg.norm(term_r[valid])) /
+        max(np.linalg.norm(qdot[valid]), 1.0e-300)
+    )
     return {
         "N_cheb": n_cheb,
         "steps": steps,
@@ -124,6 +142,9 @@ def _evolve(n_cheb, steps):
         "fields": fields,
         "inputs": {"rho": e, "U": U, "R": R},
         "rhs": rhs,
+        "qdot": qdot,
+        "qdot_l2": float(np.linalg.norm(qdot[valid])),
+        "qdot_cancellation_condition": cancellation_condition,
         "source_sha256": ns.__source_sha256__,
     }
 
@@ -201,7 +222,35 @@ def test_geometric_tangent_evolved_derivative_audit():
             }
             for name in ("rho_prime", "U_prime", "R_prime")
         }
+        qdot_comparisons = []
+        lo = max(float(np.min(r["x"])) for r in records)
+        hi = min(float(np.max(r["x"])) for r in records)
+        lo += 0.05*(hi-lo)
+        hi -= 0.05*(hi-lo)
+        grid = np.linspace(lo, hi, COMMON_POINTS)
+        qdot_interp = []
+        for record in records:
+            order = np.argsort(record["x"])
+            qdot_interp.append(np.interp(
+                grid, record["x"][order], record["qdot"][order]
+            ))
+        for i in range(1, len(records)):
+            qdot_comparisons.append({
+                "from_N": records[i-1]["N_cheb"],
+                "to_N": records[i]["N_cheb"],
+                "relative_l2": _rel_l2(qdot_interp[i-1], qdot_interp[i]),
+                "linf_abs": float(np.max(np.abs(
+                    qdot_interp[i-1]-qdot_interp[i]
+                ))),
+            })
         results[-1]["cross_resolution_convergence_for_step_group"] = convergence
+        results[-1]["qdot_cross_resolution_interior_5_to_95pct"] = qdot_comparisons
+        results[-1]["qdot_cancellation_conditions_by_resolution"] = [
+            {"N_cheb": r["N_cheb"],
+             "condition": r["qdot_cancellation_condition"],
+             "qdot_l2": r["qdot_l2"]}
+            for r in records
+        ]
 
     report = {
         "experiment": "evolved-state spatial derivative audit",
