@@ -372,13 +372,21 @@ def test_geometric_tangent_evolved_derivative_audit():
                 "R": fine["inputs"]["R"][fine_order],
                 "Rt": fine["rhs"]["Rt"][fine_order],
             }
+            def _safe_term_m(z):
+                valid = np.abs(z["R"]) > 1.0e-30
+                denominator = np.where(valid, z["R"], 1.0)
+                return np.where(valid, -2.0*z["Mt"]/denominator, 0.0)
+
+            def _safe_term_r(z):
+                valid = np.abs(z["R"]) > 1.0e-30
+                denominator = np.where(valid, z["R"], 1.0)
+                return np.where(valid, 2.0*z["M"]*z["Rt"]/(denominator*denominator), 0.0)
+
             term_specs = {
                 "T1_2U_Ut": (("U", "Ut"),
                              lambda z: 2.0*z["U"]*z["Ut"]),
-                "T2_minus_2Mt_over_R": (("Mt", "R"),
-                             lambda z: -2.0*z["Mt"]/z["R"]),
-                "T3_2M_Rt_over_R2": (("M", "Rt", "R"),
-                             lambda z: 2.0*z["M"]*z["Rt"]/(z["R"]*z["R"])),
+                "T2_minus_2Mt_over_R": (("Mt", "R"), _safe_term_m),
+                "T3_2M_Rt_over_R2": (("M", "Rt", "R"), _safe_term_r),
             }
             shapley_report = {}
             for term_name, (factor_names, evaluator) in term_specs.items():
@@ -417,20 +425,31 @@ def test_geometric_tangent_evolved_derivative_audit():
                 reconstructed = sum(attribution.values())
                 shapley_report[term_name] = {
                     "actual_term_delta_l2": float(np.linalg.norm(total_delta[mask])),
+                    "factor_delta_l2": float(np.linalg.norm(factor_delta[mask])),
+                    "interpolation_commutator_l2": float(
+                        np.linalg.norm(interpolation_commutator[mask])),
                     "factor_attributions": contribution_rows,
-                    "reconstruction_residual_l2": float(
-                        np.linalg.norm((total_delta-reconstructed)[mask])),
+                    "shapley_factor_reconstruction_residual_l2": float(
+                        np.linalg.norm((factor_delta-reconstructed)[mask])),
+                    "factor_plus_commutator_residual_l2": float(
+                        np.linalg.norm((total_delta-factor_delta-interpolation_commutator)[mask])),
                 }
             qdot_delta_from_terms = sum(
-                (term_specs[name][1]({
-                    key: fine_factors[key] for key in term_specs[name][0]
-                }) - term_specs[name][1]({
-                    key: coarse_factors[key] for key in term_specs[name][0]
-                }))
+                (
+                    fine[{"T1_2U_Ut": "term_u",
+                          "T2_minus_2Mt_over_R": "term_m",
+                          "T3_2M_Rt_over_R2": "term_r"}[name]][fine_order]
+                    - _coarse_on_fine(coarse[{"T1_2U_Ut": "term_u",
+                                               "T2_minus_2Mt_over_R": "term_m",
+                                               "T3_2M_Rt_over_R2": "term_r"}[name]])
+                )
                 for name in term_specs
             )
-            shapley_report["sum_of_three_term_deltas_l2"] = float(
-                np.linalg.norm(qdot_delta_from_terms[interior_mask[fine_order]])
+            shapley_report["sum_of_three_actual_term_deltas_l2"] = float(
+                np.linalg.norm(qdot_delta_from_terms[fine_order][interior_mask[fine_order]])
+            )
+            shapley_report["term_sum_vs_observed_qdot_residual_l2"] = float(
+                np.linalg.norm((qdot_delta_from_terms-actual_delta_qdot)[fine_order][interior_mask[fine_order]])
             )
             shapley_report["observed_qdot_delta_l2"] = float(
                 np.linalg.norm(actual_delta_qdot[fine_order][interior_mask[fine_order]])
