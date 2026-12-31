@@ -102,7 +102,7 @@ def _evolve(n_cheb, dt_scale, target):
         "steps": n_steps,
         "time": t,
         "target_time": target,
-        "fields": fields,
+        "x": x,\n        "fields": fields,
         "finite": finite,
         "source_sha256": ns.__source_sha256__,
     }
@@ -111,10 +111,8 @@ def _evolve(n_cheb, dt_scale, target):
 def _comparison(coarse, fine, names):
     # Restrict the primary temporal comparison to the same 5--95% physical
     # interior used by the preceding spatial convergence audit.
-    x = np.asarray(fine["fields"]["R"], dtype=float)
-    n = x.size
-    # The physical coordinate is stored separately by the solver run.
-    q = np.linspace(0.0, 1.0, n)
+    x = np.asarray(fine["x"], dtype=float)
+    q = (x-np.min(x))/max(np.max(x)-np.min(x), 1.0e-300)
     mask = (q >= 0.05) & (q <= 0.95)
     return {
         name: {
