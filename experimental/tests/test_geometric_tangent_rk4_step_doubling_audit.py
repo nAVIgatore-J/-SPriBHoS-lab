@@ -122,10 +122,30 @@ def test_geometric_tangent_rk4_step_doubling_audit():
         )
         A_static = np.asarray(A_static, dtype=float)
         G_static = np.asarray(G_static, dtype=float)
+        kb = ns.curvature_profile(ns.x, ns.rmww)
+        kbd = ns.derivative_curvature_profile(ns.x, ns.rmww)
+        amp = ns.A_versus_threshold(ns.x, ns.w, 2.0/3.0, ns.rmww)
+        de, _, _, _, _ = ns.initial_perturbation_magnitudes(
+            amp*kb, amp*kbd, ns.rmww
+        )
+        perturbation = np.asarray(de, dtype=float)*(float(ns.epsrr)**2)
+        alpha = -float(ns.w)/(1.0+float(ns.w))
+        quadratic_prediction = 0.5*alpha*(alpha-1.0)*perturbation**2
+        actual_A_mismatch = A_static-A0
         initial_mismatch = {
+            "w": float(ns.w),
+            "epsrr": float(ns.epsrr),
+            "e_FRW_initial_over_e_bI": float(
+                ns.energy_FRW(float(ns.t_initial))/ns.e_bI
+            ),
             "A_relative_l2": float(np.linalg.norm(A0-A_static)/
                                    max(np.linalg.norm(A0), np.linalg.norm(A_static), 1e-300)),
             "A_linf_abs": float(np.max(np.abs(A0-A_static))),
+            "A_quadratic_prediction_l2": float(np.linalg.norm(quadratic_prediction)),
+            "A_quadratic_prediction_relative_residual": float(
+                np.linalg.norm(actual_A_mismatch-quadratic_prediction)/
+                max(np.linalg.norm(actual_A_mismatch), 1e-300)
+            ),
             "G_relative_l2": float(np.linalg.norm(G0-G_static)/
                                    max(np.linalg.norm(G0), np.linalg.norm(G_static), 1e-300)),
             "G_linf_abs": float(np.max(np.abs(G0-G_static))),
