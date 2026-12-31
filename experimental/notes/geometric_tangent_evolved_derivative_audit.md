@@ -10,3 +10,9 @@ truth reference. It does not validate long-time evolution or excision.
 
 The original 2e-10 geometric compatibility reference is reported only and is
 not used as a pass criterion. No upstream solver source is modified.
+
+The current diagnostic also evaluates the instantaneous tangent of
+\(Q=1+U^2-2M/R\) from the evolved RHS, reports its cancellation condition,
+and compares \(\dot Q\) across resolutions in the interior. This remains a
+short-time diagnostic and is not a certification of the original
+\(2\times10^{-10}\) compatibility threshold.
