@@ -80,29 +80,24 @@ def _calculate(n_cheb, lapse_epsilon):
     rho1_exact_rhs = rho1_exact.copy()
     rho1_exact_rhs[0] = rho1_exact_rhs[-1] = 0.0
 
-    # Initial static fields from upstream; lapse perturbation as in prior audits.
-    _, _, _, _, _, G = ns.initial_conditions(
-        ns.epsrr, de, du, -3.0*(1.0+w)*du, dr
-    )
-    _, _, _, _, _, A = ns.initial_conditions(
-        ns.epsrr, de, du, -3.0*(1.0+w)*du, dr
+    # Upstream initial fields; only derivative inputs differ in the RHS test.
+    da = -w/(1.0+w)*de
+    dm = -3.0*(1.0+w)*du
+    rho0, R0, U0, A0, M0, G0 = ns.initial_conditions(
+        ns.epsrr, de, dr, du, da, dm
     )
     z = (x-np.min(x))/(np.max(x)-np.min(x))
-    At = np.asarray(A, dtype=float)*np.exp(lapse_epsilon*(z-0.5))
+    At = np.asarray(A0, dtype=float)*np.exp(lapse_epsilon*(z-0.5))
 
     # Use unchanged upstream RHS, changing only derivative inputs.
     rhs_spec = ns.system_dynamic_RK(
-        U, R, np.asarray(ns.initial_conditions(
-            ns.epsrr, de, du, -3.0*(1.0+w)*du, dr
-        )[4], dtype=float),
-        At, np.asarray(G, dtype=float), rho,
+        U, R, np.asarray(M0, dtype=float),
+        At, np.asarray(G0, dtype=float), rho,
         rho1_rhs, R1_spec, U1_spec
     )
     rhs_exact = ns.system_dynamic_RK(
-        U, R, np.asarray(ns.initial_conditions(
-            ns.epsrr, de, du, -3.0*(1.0+w)*du, dr
-        )[4], dtype=float),
-        At, np.asarray(G, dtype=float), rho,
+        U, R, np.asarray(M0, dtype=float),
+        At, np.asarray(G0, dtype=float), rho,
         rho1_exact_rhs, R1_exact, U1_exact
     )
     rhs_names = ("Ut", "Rt", "Mt", "et")
