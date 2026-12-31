@@ -382,7 +382,20 @@ def test_geometric_tangent_evolved_derivative_audit():
                 cf = {name: coarse_factors[name] for name in factor_names}
                 ff = {name: fine_factors[name] for name in factor_names}
                 attribution = _shapley_factor_deltas(cf, ff, evaluator)
-                total_delta = evaluator(ff)-evaluator(cf)
+                surrogate_coarse_term = evaluator(cf)
+                fine_term = evaluator(ff)
+                # Interpolate the actual coarse nonlinear term independently.
+                # This exposes the non-commutation of interpolation and the
+                # nonlinear term evaluator as a separate residual.
+                coarse_term_name = {
+                    "T1_2U_Ut": "term_u",
+                    "T2_minus_2Mt_over_R": "term_m",
+                    "T3_2M_Rt_over_R2": "term_r",
+                }[term_name]
+                coarse_term_interp = _coarse_on_fine(coarse[coarse_term_name])
+                total_delta = fine_term-coarse_term_interp
+                factor_delta = fine_term-surrogate_coarse_term
+                interpolation_commutator = surrogate_coarse_term-coarse_term_interp
                 mask = interior_mask[fine_order]
                 contribution_rows = {}
                 for factor_name, contribution in attribution.items():
