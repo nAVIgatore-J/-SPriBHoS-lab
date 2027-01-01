@@ -122,7 +122,7 @@ def _diagnose(n):
     d_xdr = D @ (x*dr)
     C2 = 4.*np.pi*eb*((dmp*x**3)/3. + (dm-de)*x**2*Dx)
     C4 = 4.*np.pi*eb*(dmp*x**3*dr +
-        (dm-de)*(2.*x**2*dr*Dx + x**3*d_xdr))
+        (dm-de)*(2.*x*dr*Dx + x**2*d_xdr))
     coefficient_checks = []
     for eps_test in (0.025, 0.05, 0.1):
         ee, RR, UU, AA, MM, GG = ns.initial_conditions(
