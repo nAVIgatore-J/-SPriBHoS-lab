@@ -113,6 +113,42 @@ def _diagnose(n):
     epsilon_slope=float(np.polyfit(np.log(eps_values),
                                    np.log(residual_values),1)[0])
 
+    # Independent expansion of the product-rule residual in s=epsilon^2.
+    # R=x*(1+s*dr), R'=D@R = D@x+s*D@(x*dr).
+    # Thus residual_product = s*C2 + s^2*C4 exactly for this algebraic
+    # initialization, up to floating-point evaluation.
+    Dx = D @ x
+    dmp = D @ dm
+    d_xdr = D @ (x*dr)
+    C2 = 4.*np.pi*eb*((dmp*x**3)/3. + (dm-de)*x**2*Dx)
+    C4 = 4.*np.pi*eb*(dmp*x**3*dr +
+        (dm-de)*(2.*x**2*dr*Dx + x**3*d_xdr))
+    coefficient_checks = []
+    for eps_test in (0.025, 0.05, 0.1):
+        ee, RR, UU, AA, MM, GG = ns.initial_conditions(
+            eps_test, de, dr, du, da, dm)
+        RR=np.asarray(RR,float)
+        RRp=D@RR
+        pmp=(4.*np.pi/3.)*eb*((eps_test**2)*dmp*RR**3+
+            (1.+dm*eps_test**2)*3.*RR**2*RRp)
+        rrhs=4.*np.pi*np.asarray(ee,float)*RR**2*RRp
+        measured=pmp-rrhs
+        predicted=(eps_test**2)*C2+(eps_test**4)*C4
+        coefficient_checks.append({
+            "epsilon":eps_test,
+            "C2_l2":_norm(C2,core),
+            "C4_l2":_norm(C4,core),
+            "C2_to_epsilon4C4_ratio":
+                (eps_test**2)*_norm(C2,core)/
+                max((eps_test**4)*_norm(C4,core),1e-300),
+            "pointwise_expansion_relative_error":
+                _norm(measured-predicted,core)/
+                max(_norm(measured,core),1e-300),
+            "measured_over_epsilon4_relative_to_C4":
+                _norm(measured/(eps_test**4)-C4,core)/
+                max(_norm(C4,core),1e-300),
+        })
+
     local = []
     for window in (9,13,17):
         Mp_local = _local_derivative(x,M,window)
@@ -156,6 +192,7 @@ def _diagnose(n):
         "bins":rows,
         "epsilon_sweep":epsilon_sweep,
         "epsilon_absolute_residual_log_slope":epsilon_slope,
+        "analytic_epsilon_expansion":coefficient_checks,
         "local_reconstruction":local,
     }
 
