@@ -82,6 +82,37 @@ def _diagnose(n):
             "product_rule_defect_relative_l2":_norm(product_rule_defect,mask)/denom,
         })
 
+    epsilon_sweep = []
+    for eps_test in (0.025, 0.05, 0.1):
+        ee, RR, UU, AA, MM, GG = ns.initial_conditions(
+            eps_test, de, dr, du, da, dm)
+        ee, RR, MM = (np.asarray(v,float) for v in (ee,RR,MM))
+        RRp = D @ RR
+        MMp = D @ MM
+        rrhs = 4.*np.pi*ee*RR**2*RRp
+        rres = MMp-rrhs
+        # Product-rule form, independently separating the two O(eps^2) terms.
+        gterm = (4.*np.pi/3.)*eb*(eps_test**2)*(D@dm)*RR**3
+        aterm = 4.*np.pi*eb*(eps_test**2)*(dm-de)*RR**2*RRp
+        pmp = (4.*np.pi/3.)*eb*(
+            (eps_test**2)*(D@dm)*RR**3+
+            (1.+dm*eps_test**2)*3.*RR**2*RRp)
+        pres = pmp-rrhs
+        epsilon_sweep.append({
+            "epsilon":eps_test,
+            "absolute_residual_l2":_norm(pres,core),
+            "relative_residual_l2":_norm(pres,core)/
+                max(_norm(pmp,core)+_norm(rrhs,core),1e-300),
+            "gradient_term_l2":_norm(gterm,core),
+            "amplitude_term_l2":_norm(aterm,core),
+            "term_sum_l2":_norm(gterm+aterm,core),
+            "direct_spectral_residual_l2":_norm(rres,core),
+        })
+    eps_values=np.array([v["epsilon"] for v in epsilon_sweep])
+    residual_values=np.array([v["absolute_residual_l2"] for v in epsilon_sweep])
+    epsilon_slope=float(np.polyfit(np.log(eps_values),
+                                   np.log(residual_values),1)[0])
+
     local = []
     for window in (9,13,17):
         Mp_local = _local_derivative(x,M,window)
@@ -123,6 +154,8 @@ def _diagnose(n):
         "amplitude_to_gradient_norm_ratio":amplitude_norm/
             max(gradient_norm,1e-300),
         "bins":rows,
+        "epsilon_sweep":epsilon_sweep,
+        "epsilon_absolute_residual_log_slope":epsilon_slope,
         "local_reconstruction":local,
     }
 
