@@ -147,6 +147,13 @@ def _diagnose(n):
             "measured_over_epsilon4_relative_to_C4":
                 _norm(measured/(eps_test**4)-C4,core)/
                 max(_norm(C4,core),1e-300),
+            "radial_profile_relative_error":[
+                {"r_range":[lo,hi],
+                 "relative_l2":_norm(measured-predicted,
+                     core&(x>=lo)&(x<hi))/
+                     max(_norm(measured,core&(x>=lo)&(x<hi)),1e-300)}
+                for lo,hi in BINS if np.any(core&(x>=lo)&(x<hi))
+            ],
         })
 
     local = []
