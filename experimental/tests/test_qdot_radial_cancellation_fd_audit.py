@@ -85,7 +85,7 @@ def _run(n):
         net = sum(pieces)
         radial[str(eps)] = {}
         for label, mask in masks.items():
-            n2, n3, nn = (_norm(pieces[j], mask) for j in (1, 2))
+            n2, n3 = (_norm(pieces[j], mask) for j in (1, 2))
             radial[str(eps)][label] = {
                 "T1_l2":_norm(pieces[0], mask),
                 "T2_l2":n2, "T3_l2":n3, "net_l2":_norm(net, mask),
