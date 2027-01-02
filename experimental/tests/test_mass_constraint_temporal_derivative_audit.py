@@ -95,10 +95,12 @@ def _diagnose(n):
             fd_results={}
             for h in FD_STEPS:
                 advanced=_step(ns,state,time,h)
-                fd=(_residual(ns,advanced)-_residual(ns,state))/h
                 fd_base_state=_step(ns,base_state,time,h)
-                fd_base=(_residual(ns,fd_base_state)-base_c)/h
-                fd_delta=fd-fd_base
+                # Subtract the epsilon=0 baseline before dividing by h.
+                # This avoids subtracting two separately amplified FD quotients.
+                delta_c_now=_residual(ns,state)-base_c
+                delta_c_next=_residual(ns,advanced)-_residual(ns,fd_base_state)
+                fd_delta=(delta_c_next-delta_c_now)/h
                 fd_results[str(h)]=_metrics(analytic,fd_delta,mask)
             by_eps[str(eps)]={
                 "analytic_delta_cdot_l2":float(np.linalg.norm(analytic[mask])),
